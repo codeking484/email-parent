@@ -8,20 +8,20 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/email_reply_system?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
-    password: czx233666 # 确保这是你的MySQL密码
+    password: czx233666 # MySQL密码
 
   mail:
     host: smtp.qq.com
     port: 465
-    username: 1831804354@qq.com  # 刚才确认的QQ号
-    password: dgpsdigdrrlzffda # 你提供的授权码
+    username: 1831804354@qq.com  # QQ邮箱
+    password: dgpsdigdrrlzffda # 授权码
     default-encoding: UTF-8
     properties:
       mail:
         smtp:
           auth: true
           ssl:
-            enable: true # QQ邮箱必须开启SSL
+            enable: true # QQ邮箱须开启SSL
           starttls:
             enable: true
             required: true

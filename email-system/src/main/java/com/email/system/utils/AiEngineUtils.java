@@ -11,13 +11,11 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 
 /**
  * SmartMail AI 核心调用工具类
- * 复试亮点：采用 Jackson 构建结构化 JSON，彻底杜绝转义字符引起的 API 调用失败；
- * 配置了合理的 HTTP 连接池与超时机制，体现了生产级代码的健壮性。
  */
 @Component
 public class AiEngineUtils {
 
-    // 请确保此处的 Key 完整且未过期
+    // 调用AI接口
     private static final String API_KEY = "35345c0c43c54c748e6e2011c55e6763.PlWaDreZ3kbLHGnD";
     private static final String API_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
 

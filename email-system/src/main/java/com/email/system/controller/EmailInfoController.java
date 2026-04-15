@@ -42,7 +42,6 @@ public class EmailInfoController {
                 // 其他文件夹，必须是未被删除的邮件 (isDelete = 0 或 null)
                 wrapper.and(w -> w.eq(EmailInfo::getIsDelete, 0).or().isNull(EmailInfo::getIsDelete));
 
-                // 【核心修复】：移除了 inbox 的 type 限制，完全退回你原始的逻辑
                 if ("star".equals(folder)) {
                     wrapper.eq(EmailInfo::getIsStar, 1);
                 } else if ("sent".equals(folder)) {

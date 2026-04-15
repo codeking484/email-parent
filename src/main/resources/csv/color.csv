@@ -1,0 +1,13 @@
+﻿id,color_code,color_name,hex_value
+1,BLK,黑色,#000000
+2,WHT,白色,#FFFFFF
+3,NAV,藏青色,#000080
+4,GRY,浅灰色,#D3D3D3
+5,DGRY,深灰色,#A9A9A9
+6,RED,正红色,#FF0000
+7,MAR,酒红色,#800000
+8,BLU,天蓝色,#87CEEB
+9,KHA,卡其色,#F0E68C
+10,GRN,墨绿色,#006400
+11,BGE,米白色,#F5F5DC
+12,PRP,香芋紫,#E6E6FA
