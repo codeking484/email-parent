@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>SmartMail | 智能邮件系统</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/element-plus/dist/index.full.js"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+
+    <style>
+        :root { --sm-side-bg: #121417; --sm-main-bg: #f8fafc; --sm-primary: #4f46e5; }
+        body { margin: 0; background: var(--sm-main-bg); font-family: 'Inter', 'PingFang SC', sans-serif; color: #1e293b; }
+        #app { height: 100vh; display: flex; overflow: hidden; }
+
+        /* 侧边栏 */
+        .sidebar { width: 260px; background: var(--sm-side-bg); display: flex; flex-direction: column; color: #cbd5e1; }
+        .logo { height: 75px; display: flex; align-items: center; padding: 0 25px; font-size: 22px; font-weight: 800; color: #fff; border-bottom: 1px solid #2d333b; }
+        .logo span { color: #6366f1; margin-left: 4px; }
+
+        .el-menu { border: none !important; flex: 1; padding: 15px 0; }
+        .menu-group-title { font-size: 12px; color: #475569; padding: 10px 25px 5px; font-weight: 700; letter-spacing: 1px; margin-top: 5px; }
+        .el-menu-item { height: 45px !important; margin: 4px 15px; border-radius: 10px; color: #94a3b8 !important; }
+        .el-menu-item:hover { background: rgba(255,255,255,0.05) !important; color: #fff !important; }
+        .el-menu-item.is-active { background: var(--sm-primary) !important; color: #fff !important; font-weight: 600; }
+
+        /* 退出登录特例交互 */
+        .logout-item:hover { background: rgba(239, 68, 68, 0.1) !important; color: #ef4444 !important; }
+
+        .ai-status { padding: 20px; border-top: 1px solid #2d333b; background: #1a1d21; }
+        .ai-chip { background: #0f1113; padding: 12px; border-radius: 12px; border: 1px solid #334155; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: 0.3s; }
+        .ai-chip:hover { border-color: #6366f1; box-shadow: 0 0 15px rgba(99,102,241,0.2); }
+        .pulse-dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+
+        .main-container { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+        .header { height: 75px; background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 35px; border-bottom: 1px solid #e2e8f0; }
+        .view-port { flex: 1; padding: 30px 40px; overflow-y: auto; background: #f8fafc; display: flex; flex-direction: column; }
+
+        .hero-section { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-radius: 20px; padding: 40px; color: #fff; display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-shrink: 0; }
+        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 25px; margin-bottom: 30px; flex-shrink: 0; }
+        .stat-card { background: #fff; padding: 25px; border-radius: 18px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; position: relative; overflow: hidden; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .stat-card .bg-icon { position: absolute; right: -15px; bottom: -15px; font-size: 90px; opacity: 0.05; transform: rotate(-15deg); }
+        .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .card-label { color: #64748b; font-size: 14px; font-weight: 500; }
+        .card-value { font-size: 32px; font-weight: 800; color: #1e293b; }
+
+        .table-wrap { background: #fff; border-radius: 18px; padding: 25px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.04); display: flex; flex-direction: column; }
+
+        /* 布局分层 */
+        .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin-bottom: 30px; height: 300px; flex-shrink: 0; }
+        .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; flex: 1; margin-bottom: 10px; }
+
+        /* 时钟面板 */
+        .clock-panel {
+            background: #fff;
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.04);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+        .digital-time { font-size: 56px; font-weight: 900; letter-spacing: -1px; font-family: 'JetBrains Mono', 'Inter', monospace; color: #0f172a; line-height: 1; }
+        .digital-date { font-size: 15px; color: #64748b; margin-top: 15px; font-weight: 500; letter-spacing: 1px; }
+        .clock-tag { margin-top: 25px; font-size: 11px; color: #4f46e5; font-weight: 800; background: rgba(79,70,229,0.08); padding: 5px 15px; border-radius: 20px; letter-spacing: 1px; }
+
+        /* 通知列表样式 */
+        .notice-item { padding: 12px 14px; border-bottom: 1px dashed #e2e8f0; cursor: pointer; transition: background 0.2s; border-radius: 8px; margin-bottom: 5px; }
+        .notice-item:hover { background: #f8fafc; }
+        .notice-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+        .notice-time { font-size: 11px; color: #94a3b8; }
+        .notice-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: normal;}
+
+        .todo-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+        .todo-text-done { text-decoration: line-through; color: #94a3b8; opacity: 0.7; }
+
+        .el-table .cell { white-space: nowrap !important; }
+        .star-on { color: #f59e0b !important; }
+        .el-tooltip__trigger:focus { outline: none; }
+        .mail-subject { cursor: pointer; transition: color 0.2s; }
+        .mail-subject:hover { color: var(--sm-primary); }
+    </style>
+</head>
+<body>
+<div id="app">
+    <aside class="sidebar">
+        <div class="logo"><el-icon><promotion /></el-icon>Smart<span>Mail</span></div>
+        <el-scrollbar>
+            <el-menu :default-active="activeMenu" background-color="transparent">
+                <div class="menu-group-title">主要功能</div>
+                <el-menu-item index="home" @click="goHome"><el-icon><house /></el-icon><span>主页</span></el-menu-item>
+                <el-menu-item index="inbox" @click="goMail('inbox')"><el-icon><postcard /></el-icon><span>收件箱</span></el-menu-item>
+                <el-menu-item index="star" @click="goMail('star')"><el-icon><star /></el-icon><span>星标邮件</span></el-menu-item>
+                <el-menu-item index="sent" @click="goMail('sent')"><el-icon><paperclip /></el-icon><span>已发送</span></el-menu-item>
+                <el-menu-item index="trash" @click="goMail('trash')"><el-icon><delete /></el-icon><span>回收站</span></el-menu-item>
+                <el-menu-item index="contact" @click="goContact"><el-icon><user /></el-icon><span>通讯录</span></el-menu-item>
+                <el-menu-item index="notice" @click="goNotice"><el-icon><bell /></el-icon><span>企业通知</span></el-menu-item>
+
+                <div class="menu-group-title" style="margin-top: 15px;">系统设置</div>
+                <el-menu-item index="profile" @click="goProfile"><el-icon><setting /></el-icon><span>账户中心</span></el-menu-item>
+                <el-menu-item index="logout" @click="handleLogout" class="logout-item"><el-icon><switch-button /></el-icon><span>退出登录</span></el-menu-item>
+            </el-menu>
+        </el-scrollbar>
+        <div class="ai-status">
+            <div class="ai-chip" @click="openWrite('')">
+                <div class="pulse-dot"></div>
+                <div style="flex: 1">
+                    <div style="font-size: 13px; font-weight: 800; color: #fff;">AI 助手</div>
+                    <div style="font-size: 11px; color: #64748b;">智能回复已就绪</div>
+                </div>
+                <el-icon color="#6366f1"><cpu /></el-icon>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-container">
+        <header class="header">
+            <h3 style="font-weight: 700; color: #334155;">{{ currentPageTitle }}</h3>
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <el-button type="primary" icon="edit-pen" round @click="openWrite('')">撰写邮件</el-button>
+                <el-dropdown trigger="click" @command="handleAvatarCommand">
+                    <span style="cursor: pointer; display: flex; align-items: center;">
+                        <el-avatar :size="35" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+                    </span>
+                    <template #dropdown>
+                        <el-dropdown-menu>
+                            <el-dropdown-item command="profile"><el-icon><user /></el-icon>个人中心</el-dropdown-item>
+                            <el-dropdown-item command="logout" divided><el-icon><switch-button /></el-icon>退出登录</el-dropdown-item>
+                        </el-dropdown-menu>
+                    </template>
+                </el-dropdown>
+            </div>
+        </header>
+
+        <div class="view-port">
+            <div v-if="viewMode === 'home'" style="display: flex; flex-direction: column; flex: 1;">
+                <div class="hero-section">
+                    <div>
+                        <h1 style="margin: 0; font-size: 28px;">欢迎回来, {{ currentAdmin }}</h1>
+                        <p style="opacity: 0.7; margin-top: 10px;">智能系统已为您整理今日未读简报及最新企业动态。</p>
+                    </div>
+                    <el-icon size="60" style="opacity: 0.2"><trend-charts /></el-icon>
+                </div>
+
+                <div class="stat-grid">
+                    <div class="stat-card" @click="goMail('inbox')">
+                        <div class="card-header"><el-icon color="#2563eb" size="18"><message /></el-icon><span class="card-label">未读邮件</span></div>
+                        <div class="card-value" style="color: #2563eb">{{stats.unread}}</div>
+                        <el-icon class="bg-icon"><message /></el-icon>
+                    </div>
+                    <div class="stat-card" @click="goMail('star')">
+                        <div class="card-header"><el-icon color="#f59e0b" size="18"><star-filled /></el-icon><span class="card-label">星标收藏</span></div>
+                        <div class="card-value" style="color: #f59e0b">{{stats.stars}}</div>
+                        <el-icon class="bg-icon"><star-filled /></el-icon>
+                    </div>
+                    <div class="stat-card" @click="goMail('sent')">
+                        <div class="card-header"><el-icon color="#10b981" size="18"><circle-check-filled /></el-icon><span class="card-label">成功发送</span></div>
+                        <div class="card-value" style="color: #10b981">{{stats.sent}}</div>
+                        <el-icon class="bg-icon"><circle-check-filled /></el-icon>
+                    </div>
+                    <div class="stat-card" @click="goContact">
+                        <div class="card-header"><el-icon color="#7c3aed" size="18"><user-filled /></el-icon><span class="card-label">联系人</span></div>
+                        <div class="card-value" style="color: #7c3aed">{{contactList.length}}</div>
+                        <el-icon class="bg-icon"><user-filled /></el-icon>
+                    </div>
+                </div>
+
+                <div class="mid-row">
+                    <div class="table-wrap">
+                        <h4 style="margin: 0 0 15px 0; display: flex; justify-content: space-between; align-items: center;">
+                            企业通知中心
+                            <el-button type="primary" link size="small" @click="goNotice">更多 <el-icon><arrow-right /></el-icon></el-button>
+                        </h4>
+                        <el-scrollbar style="flex: 1;">
+                            <div v-for="notice in noticeList.slice(0, 4)" :key="notice.id" class="notice-item" @click="openNoticeDetail(notice)">
+                                <div class="notice-title">
+                                    <span v-if="notice.isActive === 1" class="notice-tag" style="background:#dcfce7; color:#16a34a;">已发布</span>
+                                    <span v-else class="notice-tag" style="background:#f1f5f9; color:#64748b;">草稿</span>
+                                    {{ notice.title }}
+                                </div>
+                                <div class="notice-time">{{ formatTime(notice.createTime) }}</div>
+                            </div>
+                            <div v-if="noticeList.length === 0" style="text-align:center; padding-top: 50px; color: #94a3b8;">
+                                <el-icon size="40"><bell /></el-icon><p>暂无企业通知</p>
+                            </div>
+                        </el-scrollbar>
+                    </div>
+
+                    <div class="clock-panel">
+                        <div class="digital-time">{{ currentTime }}</div>
+                        <div class="digital-date">{{ currentDateStr }} {{ currentDay }}</div>
+                        <div class="clock-tag">SECURE SYSTEM NODE</div>
+                    </div>
+                </div>
+
+                <div class="bottom-row">
+                    <div class="table-wrap">
+                        <h4 style="margin: 0 0 15px 0; display: flex; justify-content: space-between; align-items: center;">
+                            待办任务备忘
+                            <el-button type="primary" icon="plus" size="small" circle @click="addTodo"></el-button>
+                        </h4>
+                        <el-scrollbar style="flex: 1;">
+                            <div v-for="(todo, index) in todoList" :key="index" class="todo-item">
+                                <el-checkbox v-model="todo.done" :true-label="1" :false-label="0" @change="toggleTodoStatus(todo)" size="large"></el-checkbox>
+                                <span :class="{'todo-text-done': todo.done === 1}" style="flex: 1; font-size: 14px;">{{ todo.text }}</span>
+                                <el-button icon="close" link @click="deleteTodo(todo.id, index)"></el-button>
+                            </div>
+                            <div v-if="todoList.length === 0" style="text-align:center; padding-top: 50px; color: #94a3b8;">
+                                <el-icon size="40"><document-checked /></el-icon><p>暂无待办事项</p>
+                            </div>
+                        </el-scrollbar>
+                    </div>
+
+                    <div class="table-wrap">
+                        <h4 style="margin: 0 0 15px 0;">快速联系</h4>
+                        <el-scrollbar style="flex: 1;">
+                            <div v-for="c in contactList" :key="c.id" style="display:flex; align-items:center; gap:15px; padding:10px 0; border-bottom:1px solid #f1f5f9">
+                                <el-avatar :size="30" style="background: #e2e8f0; color: #475569">{{c.name[0]}}</el-avatar>
+                                <div style="flex:1"><div style="font-size:13px; font-weight:bold;">{{c.name}}</div><div style="font-size:11px; color:#94a3b8;">{{c.email}}</div></div>
+                                <el-button icon="promotion" link @click="openWrite(c.email)"></el-button>
+                            </div>
+                        </el-scrollbar>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="viewMode === 'mail'" class="table-wrap">
+                <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed">
+                    <el-table-column width="50" align="center">
+                        <template #default="scope">
+                            <el-icon :class="{'star-on': scope.row.isStar === 1}" style="cursor:pointer; font-size: 18px;" @click="toggleStar(scope.row)">
+                                <component :is="scope.row.isStar === 1 ? 'star-filled' : 'star'"></component>
+                            </el-icon>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="sender" label="联系人" width="200" show-overflow-tooltip></el-table-column>
+                    <el-table-column prop="subject" label="主题内容" min-width="350" show-overflow-tooltip>
+                        <template #default="scope">
+                            <span class="mail-subject" :style="{fontWeight: scope.row.isRead === 0 ? '800' : '400'}" @click="openDetail(scope.row)">
+                                {{scope.row.subject}}
+                            </span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="sendTime" label="时间" width="160" align="center">
+                        <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="140" align="center" fixed="right">
+                        <template #default="scope">
+                            <el-button-group v-if="activeMenu !== 'trash'">
+                                <el-tooltip content="智能拟稿"><el-button icon="magic-stick" type="primary" plain size="small" @click="fetchAiReply(scope.row)" /></el-tooltip>
+                                <el-tooltip content="移入回收站"><el-button icon="delete" type="danger" plain size="small" @click="trashMail(scope.row.id)" /></el-tooltip>
+                            </el-button-group>
+                            <el-button-group v-else>
+                                <el-tooltip content="还原邮件"><el-button icon="refresh-left" type="success" plain size="small" @click="restoreMail(scope.row.id)" /></el-tooltip>
+                                <el-tooltip content="彻底删除"><el-button icon="delete" type="danger" size="small" @click="hardDeleteMail(scope.row.id)" /></el-tooltip>
+                            </el-button-group>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+
+            <div v-if="viewMode === 'contact'" class="table-wrap">
+                <div style="margin-bottom: 20px;"><el-button type="success" icon="plus" @click="contactVisible = true">新增联系人</el-button></div>
+                <el-table :data="contactList" table-layout="fixed">
+                    <el-table-column prop="name" label="姓名" width="200"></el-table-column>
+                    <el-table-column prop="email" label="邮箱地址"></el-table-column>
+                    <el-table-column prop="remark" label="分类备注"></el-table-column>
+                    <el-table-column label="管理" width="120" align="center">
+                        <template #default="scope">
+                            <el-button-group><el-button icon="edit" size="small" @click="openWrite(scope.row.email)" /><el-button icon="delete" type="danger" plain size="small" @click="delContact(scope.row.id)" /></el-button-group>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+
+            <div v-if="viewMode === 'notice'" class="table-wrap">
+                <div style="margin-bottom: 20px;">
+                    <el-button type="primary" icon="plus" @click="openNoticeEdit()">发布新通知</el-button>
+                </div>
+                <el-table :data="noticeList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed">
+                    <el-table-column prop="title" label="通知标题" min-width="250">
+                        <template #default="scope">
+                            <span class="mail-subject" style="font-weight: 600;" @click="openNoticeDetail(scope.row)">
+                                {{scope.row.title}}
+                            </span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="isActive" label="状态" width="120" align="center">
+                        <template #default="scope">
+                            <el-tag :type="scope.row.isActive === 1 ? 'success' : 'info'" size="small">
+                                {{ scope.row.isActive === 1 ? '已发布' : '草稿' }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="createTime" label="发布时间" width="200" align="center">
+                        <template #default="scope">{{ formatTime(scope.row.createTime) }}</template>
+                    </el-table-column>
+                    <el-table-column label="管理操作" width="160" align="center" fixed="right">
+                        <template #default="scope">
+                            <el-button-group>
+                                <el-button icon="edit" size="small" @click="openNoticeEdit(scope.row)" />
+                                <el-button icon="delete" type="danger" plain size="small" @click="deleteNotice(scope.row.id)" />
+                            </el-button-group>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+
+            <div v-if="viewMode === 'profile'" style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 25px;">
+                <div class="table-wrap" style="display: flex; align-items: center; gap: 25px; background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: white; padding: 40px; border-radius: 20px;">
+                    <el-avatar :size="85" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" style="border: 4px solid rgba(255,255,255,0.2);"></el-avatar>
+                    <div>
+                        <h2 style="margin: 0; font-size: 26px; font-weight: 800;">{{ currentAdmin }}</h2>
+                        <p style="margin: 8px 0 0 0; opacity: 0.85; font-size: 14px; letter-spacing: 1px;">超级管理员 / 系统核心节点权限</p>
+                    </div>
+                </div>
+
+                <div class="table-wrap" style="padding: 35px 40px;">
+                    <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
+                        <el-icon color="#4f46e5"><Lock /></el-icon> 安全设置：修改账号密码
+                    </h3>
+                    <el-form label-position="top" style="margin-top: 25px;">
+                        <el-form-item label="当前原密码" style="margin-bottom: 25px;">
+                            <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="请输入当前使用的密码" size="large" />
+                        </el-form-item>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                            <el-form-item label="设置新密码">
+                                <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="请输入新的登录密码" size="large" />
+                            </el-form-item>
+                            <el-form-item label="确认新密码">
+                                <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" size="large" />
+                            </el-form-item>
+                        </div>
+                        <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+                            <el-button type="primary" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdatePassword">
+                                保存新密码并重新登录
+                            </el-button>
+                        </div>
+                    </el-form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <el-dialog v-model="contactVisible" title="新增联系人" width="500px">
+        <el-form label-position="top">
+            <el-form-item label="姓名"><el-input v-model="contactForm.name" placeholder="请输入联系人姓名" /></el-form-item>
+            <el-form-item label="邮箱地址"><el-input v-model="contactForm.email" placeholder="example@mail.com" /></el-form-item>
+            <el-form-item label="分类备注"><el-input v-model="contactForm.remark" placeholder="如：重要客户、开发团队等" /></el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="contactVisible = false">取消</el-button>
+            <el-button type="primary" @click="submitContact">保存联系人</el-button>
+        </template>
+    </el-dialog>
+
+    <el-dialog v-model="writeVisible" title="智能撰写" width="700px">
+        <el-form label-position="top">
+            <el-form-item label="收件人"><el-input v-model="mailForm.recipient" placeholder="example@mail.com" /></el-form-item>
+            <el-form-item label="主题"><el-input v-model="mailForm.subject" /></el-form-item>
+            <el-form-item label="正文内容"><el-input v-model="mailForm.content" type="textarea" :rows="10" /></el-form-item>
+        </el-form>
+        <template #footer><el-button type="primary" style="width:100%; height:45px;" @click="sendMail">立即发送</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="detailVisible" title="邮件详情" width="650px">
+        <div v-if="currentMail" style="padding: 10px 0;">
+            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; color: #1e293b;">{{ currentMail.subject }}</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 1px solid #e2e8f0; margin-bottom: 15px; font-size: 13px; color: #64748b;">
+                <div><strong style="color: #334155;">发件人：</strong> {{ currentMail.sender }}</div>
+                <div>{{ formatTime(currentMail.sendTime) }}</div>
+            </div>
+            <div style="font-size: 14px; line-height: 1.6; color: #334155; white-space: pre-wrap; word-break: break-all;">
+                {{ currentMail.content || '（暂无正文内容）' }}
+            </div>
+        </div>
+        <template #footer>
+            <el-button @click="detailVisible = false">关 闭</el-button>
+            <el-button type="primary" icon="magic-stick" @click="fetchAiReply(currentMail); detailVisible = false">智能回复</el-button>
+        </template>
+    </el-dialog>
+
+    <el-dialog v-model="noticeDetailVisible" title="官方通知文件" width="600px">
+        <div v-if="currentNotice" style="padding: 10px 0;">
+            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; color: #1e293b; text-align: center;">{{ currentNotice.title }}</h2>
+            <div style="text-align: center; padding-bottom: 15px; border-bottom: 1px dashed #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #64748b;">
+                发布时间：{{ formatTime(currentNotice.createTime) }}
+            </div>
+            <div style="font-size: 15px; line-height: 1.8; color: #334155; white-space: pre-wrap;">
+                {{ currentNotice.content }}
+            </div>
+        </div>
+        <template #footer><el-button @click="noticeDetailVisible = false">关 闭</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="noticeEditVisible" :title="noticeForm.id ? '编辑通知' : '发布新通知'" width="600px">
+        <el-form label-position="top">
+            <el-form-item label="通知标题">
+                <el-input v-model="noticeForm.title" placeholder="如：端午节放假安排通知" />
+            </el-form-item>
+            <el-form-item label="正文内容">
+                <el-input v-model="noticeForm.content" type="textarea" :rows="8" placeholder="请输入具体通知详情，这将被AI作为知识库学习..." />
+            </el-form-item>
+            <el-form-item label="发布状态">
+                <el-switch v-model="noticeForm.isActive" :active-value="1" :inactive-value="0" active-text="立即发布 (热更新至AI大脑)" inactive-text="存为草稿" />
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="noticeEditVisible = false">取消</el-button>
+            <el-button type="primary" @click="submitNotice">保存并应用</el-button>
+        </template>
+    </el-dialog>
+
+</div>
+
+<script>
+    const { createApp, ref, onMounted } = Vue;
+    const { ElMessage, ElMessageBox, ElLoading } = ElementPlus;
+
+    const app = createApp({
+        setup() {
+            const viewMode = ref('home');
+            const activeMenu = ref('home');
+            const currentPageTitle = ref('系统控制中心');
+            const emailList = ref([]);
+            const contactList = ref([]);
+            const stats = ref({ unread: 0, stars: 0, sent: 0, total: 0 });
+            const writeVisible = ref(false);
+            const mailForm = ref({ recipient: '', subject: '', content: '' });
+            const pwdForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '' });
+            const currentAdmin = ref(localStorage.getItem('username') || 'admin');
+
+            const detailVisible = ref(false);
+            const currentMail = ref({});
+
+            const contactVisible = ref(false);
+            const contactForm = ref({ name: '', email: '', remark: '' });
+            const todoList = ref([]);
+
+            const noticeList = ref([]);
+            const noticeDetailVisible = ref(false);
+            const noticeEditVisible = ref(false);
+            const currentNotice = ref({});
+            const noticeForm = ref({ id: null, title: '', content: '', isActive: 1 });
+
+            const fetchNotices = async () => {
+                try {
+                    const res = await axios.get('http://localhost:8081/api/notice/list');
+                    if (res.data.code === 200) noticeList.value = res.data.data;
+                } catch(e) { console.error("Fetch Notices Fail"); }
+            };
+
+            const goNotice = () => {
+                viewMode.value = 'notice';
+                activeMenu.value = 'notice';
+                currentPageTitle.value = '企业通知管理';
+                fetchNotices();
+            };
+
+            const openNoticeDetail = (notice) => {
+                currentNotice.value = notice;
+                noticeDetailVisible.value = true;
+            };
+
+            const openNoticeEdit = (notice = null) => {
+                if (notice) {
+                    noticeForm.value = { ...notice };
+                } else {
+                    noticeForm.value = { id: null, title: '', content: '', isActive: 1 };
+                }
+                noticeEditVisible.value = true;
+            };
+
+            const submitNotice = async () => {
+                if (!noticeForm.value.title || !noticeForm.value.content) {
+                    ElMessage.warning('标题和内容不能为空'); return;
+                }
+                try {
+                    const res = await axios.post('http://localhost:8081/api/notice/save', noticeForm.value);
+                    if (res.data.code === 200) {
+                        ElMessage.success('操作成功');
+                        noticeEditVisible.value = false;
+                        fetchNotices();
+                    } else {
+                        ElMessage.error('保存失败');
+                    }
+                } catch (e) { ElMessage.error('网络异常'); }
+            };
+
+            const deleteNotice = async (id) => {
+                await ElMessageBox.confirm('确定删除此通知？', '提示', { type: 'warning' });
+                try {
+                    await axios.delete(`http://localhost:8081/api/notice/delete/${id}`);
+                    ElMessage.success('删除成功');
+                    fetchNotices();
+                } catch (e) { ElMessage.error('删除失败'); }
+            };
+
+            const openDetail = (row) => {
+                currentMail.value = row;
+                detailVisible.value = true;
+                if (row.isRead === 0) {
+                    row.isRead = 1;
+                    if(stats.value.unread > 0) stats.value.unread--;
+                }
+            };
+
+            const fetchTodos = async () => {
+                try {
+                    const res = await axios.get(`http://localhost:8081/api/todo/list?username=${currentAdmin.value}`);
+                    if(res.data.code === 200) todoList.value = res.data.data;
+                } catch(e) { console.error("Fetch Todos Fail"); }
+            };
+
+            const addTodo = () => {
+                ElMessageBox.prompt('请输入新的待办内容', '添加待办', { confirmButtonText: '确定', cancelButtonText: '取消' })
+                    .then(async ({ value }) => {
+                        if (value && value.trim() !== '') {
+                            try {
+                                const res = await axios.post('http://localhost:8081/api/todo/add', { username: currentAdmin.value, text: value.trim() });
+                                if (res.data.code === 200) { ElMessage.success('添加成功'); fetchTodos(); }
+                            } catch (e) { ElMessage.error('网络请求异常'); }
+                        }
+                    }).catch(() => {});
+            };
+
+            const toggleTodoStatus = async (todo) => {
+                try {
+                    const res = await axios.post('http://localhost:8081/api/todo/updateStatus', { id: todo.id, done: todo.done });
+                    if(res.data.code !== 200) todo.done = todo.done === 1 ? 0 : 1;
+                } catch(e) { todo.done = todo.done === 1 ? 0 : 1; }
+            };
+
+            const deleteTodo = async (id, index) => {
+                try {
+                    const res = await axios.delete(`http://localhost:8081/api/todo/delete/${id}`);
+                    if(res.data.code === 200) todoList.value.splice(index, 1);
+                } catch(e) { ElMessage.error('删除失败'); }
+            };
+
+            const currentTime = ref('');
+            const currentDateStr = ref('');
+            const currentDay = ref('');
+            const updateClock = () => {
+                const now = new Date();
+                currentTime.value = now.toTimeString().split(' ')[0];
+                currentDateStr.value = now.toLocaleDateString();
+                currentDay.value = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()];
+            };
+
+            const loadStats = async () => {
+                try {
+                    const res = await axios.get('http://localhost:8081/api/email/info/stats');
+                    stats.value = res.data;
+                } catch(e) { console.error("Stats fail"); }
+            };
+
+            const fetchContacts = async () => {
+                try {
+                    const res = await axios.get('http://localhost:8081/api/email/contact/list');
+                    contactList.value = res.data.data;
+                } catch(e) { console.error("Contacts fail"); }
+            };
+
+            const submitContact = async () => {
+                if (!contactForm.value.name || !contactForm.value.email) return ElMessage.warning('不能为空');
+                try {
+                    const res = await axios.post('http://localhost:8081/api/email/contact/add', contactForm.value);
+                    if (res.data.code === 200) {
+                        ElMessage.success('添加成功'); contactVisible.value = false;
+                        contactForm.value = { name: '', email: '', remark: '' }; fetchContacts();
+                    }
+                } catch (e) {}
+            };
+
+            const delContact = async (id) => {
+                await ElMessageBox.confirm('确定删除？', '提示', { type: 'warning' });
+                await axios.delete(`http://localhost:8081/api/email/contact/delete/${id}`);
+                fetchContacts();
+            };
+
+            const goHome = () => {
+                viewMode.value = 'home';
+                activeMenu.value = 'home';
+                currentPageTitle.value = '系统控制中心';
+                loadStats();
+                fetchContacts();
+                fetchTodos();
+                fetchNotices();
+            };
+
+            const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; fetchContacts(); };
+            const goMail = async (folder) => {
+                viewMode.value = 'mail'; activeMenu.value = folder;
+                const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}`);
+                emailList.value = res.data.data;
+            };
+
+            // 🔥 新增：打开账户中心的方法
+            const goProfile = () => {
+                viewMode.value = 'profile';
+                activeMenu.value = 'profile';
+                currentPageTitle.value = '账户中心';
+            };
+
+            // 🔥 新增：退出登录的方法
+            const handleLogout = () => {
+                ElMessageBox.confirm('确定要退出当前系统吗？', '系统提示', { type: 'warning' })
+                    .then(() => {
+                        localStorage.removeItem('isLogin');
+                        window.location.href = '/login';
+                    }).catch(() => {});
+            };
+
+            const handleAvatarCommand = (command) => {
+                if (command === 'profile') goProfile();
+                else if (command === 'logout') handleLogout();
+            };
+
+            const submitUpdatePassword = async () => {
+                const res = await axios.post('http://localhost:8081/sys/user/updatePwd', {
+                    username: currentAdmin.value, oldPassword: pwdForm.value.oldPassword, newPassword: pwdForm.value.newPassword
+                });
+                if (res.data.code === 200) { ElMessage.success('修改成功，请重新登录'); setTimeout(() => window.location.href='/login', 1000); }
+            };
+
+            const trashMail = async (id) => { await axios.post(`http://localhost:8081/api/email/info/trash/${id}?isDelete=1`); loadStats(); goMail(activeMenu.value); };
+            const restoreMail = async (id) => { await axios.post(`http://localhost:8081/api/email/info/trash/${id}?isDelete=0`); loadStats(); goMail('trash'); };
+            const hardDeleteMail = async (id) => { await ElMessageBox.confirm('彻底删除？'); await axios.delete(`http://localhost:8081/api/email/info/delete/${id}`); goMail('trash'); };
+            const toggleStar = async (row) => { await axios.post(`http://localhost:8081/api/email/info/star/${row.id}`); row.isStar = row.isStar === 1 ? 0 : 1; };
+
+            const fetchAiReply = async (mail) => {
+                const loading = ElLoading.service({ text: 'AI正在分析语境与通知库...' });
+                try {
+                    const res = await axios.get(`http://localhost:8081/api/email/info/ai-reply/${mail.id}`);
+                    mailForm.value = { recipient: mail.sender, subject: "RE: " + mail.subject, content: res.data.data };
+                    writeVisible.value = true;
+                } finally { loading.close(); }
+            };
+
+            const openWrite = (to = '') => { mailForm.value = { recipient: to, subject: '', content: '' }; writeVisible.value = true; };
+            const sendMail = async () => { await axios.post('http://localhost:8081/api/email/info/send', mailForm.value); ElMessage.success('已发送'); writeVisible.value = false; };
+            const formatTime = (t) => t ? t.replace('T', ' ').substring(5, 16) : '';
+
+            onMounted(() => {
+                updateClock();
+                setInterval(updateClock, 1000);
+                goHome();
+            });
+
+            return {
+                viewMode, activeMenu, currentPageTitle, emailList, contactList, stats, writeVisible, mailForm, pwdForm, currentAdmin,
+                todoList, currentTime, currentDateStr, currentDay, contactVisible, contactForm,
+                detailVisible, currentMail, openDetail,
+                noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
+
+                goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
+                goProfile, handleLogout, // 🔥 暴露新方法给模板使用
+                goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
+                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, addTodo, deleteTodo, toggleTodoStatus, submitContact, delContact
+            };
+        }
+    });
+
+    const toKebabCase = (str) => str.replace(/[A-Z]/g, (s) => "-" + s.toLowerCase()).replace(/^-/, "");
+    for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+        app.component(toKebabCase(key), component);
+        app.component(key, component);
+    }
+    app.use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>
