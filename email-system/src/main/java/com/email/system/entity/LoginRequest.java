@@ -3,7 +3,7 @@ package com.email.system.entity;
 import lombok.Data;
 
 /**
- * 登录请求参数实体类
+ * 登录/注册请求参数实体类
  */
 @Data
 public class LoginRequest {

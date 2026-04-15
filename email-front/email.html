@@ -25,7 +25,6 @@
         .el-menu-item:hover { background: rgba(255,255,255,0.05) !important; color: #fff !important; }
         .el-menu-item.is-active { background: var(--sm-primary) !important; color: #fff !important; font-weight: 600; }
 
-        /* 退出登录特例交互 */
         .logout-item:hover { background: rgba(239, 68, 68, 0.1) !important; color: #ef4444 !important; }
 
         .ai-status { padding: 20px; border-top: 1px solid #2d333b; background: #1a1d21; }
@@ -49,11 +48,9 @@
 
         .table-wrap { background: #fff; border-radius: 18px; padding: 25px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.04); display: flex; flex-direction: column; }
 
-        /* 布局分层 */
         .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin-bottom: 30px; height: 300px; flex-shrink: 0; }
         .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; flex: 1; margin-bottom: 10px; }
 
-        /* 时钟面板 */
         .clock-panel {
             background: #fff;
             border-radius: 18px;
@@ -70,7 +67,6 @@
         .digital-date { font-size: 15px; color: #64748b; margin-top: 15px; font-weight: 500; letter-spacing: 1px; }
         .clock-tag { margin-top: 25px; font-size: 11px; color: #4f46e5; font-weight: 800; background: rgba(79,70,229,0.08); padding: 5px 15px; border-radius: 20px; letter-spacing: 1px; }
 
-        /* 通知列表样式 */
         .notice-item { padding: 12px 14px; border-bottom: 1px dashed #e2e8f0; cursor: pointer; transition: background 0.2s; border-radius: 8px; margin-bottom: 5px; }
         .notice-item:hover { background: #f8fafc; }
         .notice-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
@@ -239,7 +235,7 @@
                             </el-icon>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="sender" label="联系人" width="200" show-overflow-tooltip></el-table-column>
+                    <el-table-column prop="recipient" label="联系人" width="200" show-overflow-tooltip></el-table-column>
                     <el-table-column prop="subject" label="主题内容" min-width="350" show-overflow-tooltip>
                         <template #default="scope">
                             <span class="mail-subject" :style="{fontWeight: scope.row.isRead === 0 ? '800' : '400'}" @click="openDetail(scope.row)">
@@ -511,6 +507,7 @@
                 }
             };
 
+            // 🔥 修改点：带上 currentUsername
             const fetchTodos = async () => {
                 try {
                     const res = await axios.get(`http://localhost:8081/api/todo/list?username=${currentAdmin.value}`);
@@ -554,24 +551,27 @@
                 currentDay.value = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()];
             };
 
+            // 🔥 修改点：URL 参数增加 currentUsername
             const loadStats = async () => {
                 try {
-                    const res = await axios.get('http://localhost:8081/api/email/info/stats');
+                    const res = await axios.get(`http://localhost:8081/api/email/info/stats?currentUsername=${currentAdmin.value}`);
                     stats.value = res.data;
                 } catch(e) { console.error("Stats fail"); }
             };
 
+            // 🔥 修改点：URL 参数增加 currentUsername
             const fetchContacts = async () => {
                 try {
-                    const res = await axios.get('http://localhost:8081/api/email/contact/list');
+                    const res = await axios.get(`http://localhost:8081/api/email/contact/list?currentUsername=${currentAdmin.value}`);
                     contactList.value = res.data.data;
                 } catch(e) { console.error("Contacts fail"); }
             };
 
+            // 🔥 修改点：URL 参数增加 currentUsername 以便后端关联 userId
             const submitContact = async () => {
                 if (!contactForm.value.name || !contactForm.value.email) return ElMessage.warning('不能为空');
                 try {
-                    const res = await axios.post('http://localhost:8081/api/email/contact/add', contactForm.value);
+                    const res = await axios.post(`http://localhost:8081/api/email/contact/add?currentUsername=${currentAdmin.value}`, contactForm.value);
                     if (res.data.code === 200) {
                         ElMessage.success('添加成功'); contactVisible.value = false;
                         contactForm.value = { name: '', email: '', remark: '' }; fetchContacts();
@@ -581,7 +581,7 @@
 
             const delContact = async (id) => {
                 await ElMessageBox.confirm('确定删除？', '提示', { type: 'warning' });
-                await axios.delete(`http://localhost:8081/api/email/contact/delete/${id}`);
+                await axios.delete(`http://localhost:8081/api/email/contact/delete/${id}?currentUsername=${currentAdmin.value}`);
                 fetchContacts();
             };
 
@@ -596,20 +596,20 @@
             };
 
             const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; fetchContacts(); };
+
+            // 🔥 修改点：URL 参数增加 currentUsername
             const goMail = async (folder) => {
                 viewMode.value = 'mail'; activeMenu.value = folder;
-                const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}`);
+                const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
                 emailList.value = res.data.data;
             };
 
-            // 🔥 新增：打开账户中心的方法
             const goProfile = () => {
                 viewMode.value = 'profile';
                 activeMenu.value = 'profile';
                 currentPageTitle.value = '账户中心';
             };
 
-            // 🔥 新增：退出登录的方法
             const handleLogout = () => {
                 ElMessageBox.confirm('确定要退出当前系统吗？', '系统提示', { type: 'warning' })
                     .then(() => {
@@ -645,7 +645,13 @@
             };
 
             const openWrite = (to = '') => { mailForm.value = { recipient: to, subject: '', content: '' }; writeVisible.value = true; };
-            const sendMail = async () => { await axios.post('http://localhost:8081/api/email/info/send', mailForm.value); ElMessage.success('已发送'); writeVisible.value = false; };
+
+            // 🔥 修改点：URL 参数增加 currentUsername
+            const sendMail = async () => {
+                await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, mailForm.value);
+                ElMessage.success('已发送'); writeVisible.value = false;
+            };
+
             const formatTime = (t) => t ? t.replace('T', ' ').substring(5, 16) : '';
 
             onMounted(() => {
@@ -661,7 +667,7 @@
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
 
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
-                goProfile, handleLogout, // 🔥 暴露新方法给模板使用
+                goProfile, handleLogout,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
                 toggleStar, fetchAiReply, openWrite, sendMail, formatTime, addTodo, deleteTodo, toggleTodoStatus, submitContact, delContact
             };

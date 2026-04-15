@@ -11,7 +11,7 @@
           </el-icon>
           Smart<span>Mail</span>
         </h2>
-        <p class="subtitle">{{ isLoginMode ? 'GLM-4.6 智能语义中枢登录' : '注册新的管理员节点' }}</p>
+        <p class="subtitle">{{ isLoginMode ? 'GLM-4 智能语义中枢登录' : '注册新的独立节点' }}</p>
       </div>
 
       <el-form
@@ -35,7 +35,7 @@
           <el-input
               v-model="form.password"
               type="password"
-              placeholder="请输入访问秘钥"
+              :placeholder="isLoginMode ? '请输入访问秘钥' : '需6-16位，含字母与数字'"
               size="large"
               show-password
               class="dark-input"
@@ -56,6 +56,49 @@
           />
         </el-form-item>
 
+        <el-form-item v-if="!isLoginMode" prop="email" style="margin-top: 20px;">
+          <el-input
+              v-model="form.email"
+              placeholder="请输入绑定的发信邮箱"
+              size="large"
+              class="dark-input"
+              :prefix-icon="Message"
+          />
+        </el-form-item>
+
+        <el-form-item v-if="!isLoginMode" prop="emailAuthCode" style="margin-top: 20px;">
+          <el-input
+              v-model="form.emailAuthCode"
+              type="password"
+              placeholder="请输入该邮箱的 SMTP 授权码"
+              size="large"
+              show-password
+              class="dark-input"
+              :prefix-icon="Key"
+          />
+        </el-form-item>
+
+        <el-form-item v-if="!isLoginMode" prop="captcha" style="margin-top: 20px;">
+          <div style="display: flex; gap: 10px; width: 100%;">
+            <el-input
+                v-model="form.captcha"
+                placeholder="验证码"
+                size="large"
+                class="dark-input"
+                style="flex: 1;"
+            />
+            <el-button
+                type="primary"
+                plain
+                :disabled="captchaCountdown > 0"
+                @click="fetchConsoleCaptcha"
+                style="width: 120px; border-radius: 12px; height: 48px; background: rgba(99, 102, 241, 0.1); border: 1px solid #334155; color: #a5b4fc;"
+            >
+              {{ captchaCountdown > 0 ? `${captchaCountdown}s` : '获取验证码' }}
+            </el-button>
+          </div>
+        </el-form-item>
+
         <el-form-item style="margin-top: 35px;">
           <el-button
               type="primary"
@@ -64,13 +107,13 @@
               @click="isLoginMode ? handleLogin() : handleRegister()"
               :loading="loading"
           >
-            {{ loading ? '通信建立中...' : (isLoginMode ? '授权登入系统' : '注册新节点') }}
+            {{ loading ? '通信建立中...' : (isLoginMode ? '授权登入系统' : '完成节点注册') }}
           </el-button>
         </el-form-item>
 
         <div class="toggle-mode">
           <el-button type="primary" link @click="toggleMode">
-            {{ isLoginMode ? '没有权限？申请注册新节点' : '已有权限？返回安全登录' }}
+            {{ isLoginMode ? '没有权限？绑定邮箱注册新节点' : '已有权限？返回安全登录' }}
           </el-button>
         </div>
       </el-form>
@@ -92,22 +135,31 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { User, Lock, Promotion } from '@element-plus/icons-vue'
+import { User, Lock, Promotion, Message, Key } from '@element-plus/icons-vue'
 import axios from 'axios'
 
-const router = useRouter()
+// 核心配置：允许携带跨域 Cookie 会话凭证
+axios.defaults.withCredentials = true
 
-// 模式控制：true 为登录，false 为注册
+const router = useRouter()
 const isLoginMode = ref(true)
 
-// 表单数据
 const form = reactive({
-  username: 'admin',
-  password: '123456',
-  confirmPassword: ''
+  username: '',
+  password: '',
+  confirmPassword: '',
+  email: '',
+  emailAuthCode: '',
+  captcha: ''
 })
 
-// 密码一致性校验
+const captchaCountdown = ref(0) // 新增：验证码倒计时
+const loading = ref(false)
+const showAlert = ref(false)
+const alertMsg = ref('')
+const alertType = ref('success')
+const loginFormRef = ref(null)
+
 const validateConfirmPassword = (rule, value, callback) => {
   if (!isLoginMode.value && value !== form.password) {
     callback(new Error('两次输入的秘钥不一致'))
@@ -116,42 +168,55 @@ const validateConfirmPassword = (rule, value, callback) => {
   }
 }
 
-// 表单校验规则
 const rules = reactive({
   username: [{ required: true, message: '请输入管理员账号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入授权凭证秘钥', trigger: 'blur' }],
   confirmPassword: [
     { required: true, message: '请再次输入秘钥以确认', trigger: 'blur' },
     { validator: validateConfirmPassword, trigger: 'blur' }
-  ]
+  ],
+  email: [{ required: true, message: '必须绑定发信邮箱以实现数据隔离', trigger: 'blur' }],
+  emailAuthCode: [{ required: true, message: '必须提供对应邮箱的 SMTP 授权码', trigger: 'blur' }],
+  captcha: [{ required: true, message: '请输入控制台验证码', trigger: 'blur' }]
 })
-
-const loading = ref(false)
-const showAlert = ref(false)
-const alertMsg = ref('')
-const alertType = ref('success')
-const loginFormRef = ref(null)
 
 onMounted(() => {
   localStorage.removeItem('isLogin')
   localStorage.removeItem('username')
 })
 
-// 切换登录/注册模式
-const toggleMode = () => {
-  isLoginMode.value = !isLoginMode.value
-  loginFormRef.value?.resetFields() // 清空表单和错误提示
-  showAlert.value = false
-  // 清空内容
-  if (!isLoginMode.value) {
-    form.username = ''
-    form.password = ''
+// 修改点：改为获取后端控制台验证码的逻辑
+const fetchConsoleCaptcha = async () => {
+  try {
+    const res = await axios.get('http://localhost:8081/sys/user/getConsoleCaptcha')
+    if (res.data.code === 200) {
+      ElMessage.success('验证码已生成，请在后端控制台查看')
+      // 开启60秒倒计时
+      captchaCountdown.value = 60
+      const timer = setInterval(() => {
+        captchaCountdown.value--
+        if (captchaCountdown.value <= 0) clearInterval(timer)
+      }, 1000)
+    }
+  } catch (error) {
+    ElMessage.error('无法连接后端服务，请检查网络')
   }
 }
 
-/**
- * 登录核心逻辑
- */
+const toggleMode = () => {
+  isLoginMode.value = !isLoginMode.value
+  loginFormRef.value?.resetFields()
+  showAlert.value = false
+  if (!isLoginMode.value) {
+    form.username = ''
+    form.password = ''
+    form.email = ''
+    form.emailAuthCode = ''
+    form.captcha = ''
+    captchaCountdown.value = 0 // 切换模式重置倒计时
+  }
+}
+
 const handleLogin = async () => {
   const valid = await loginFormRef.value.validate().catch(() => false);
   if (!valid) return;
@@ -172,7 +237,6 @@ const handleLogin = async () => {
       alertType.value = 'success';
       ElMessage.success('欢迎回归，中枢已连接🎉');
 
-      // 🔥 核心修改：改用原生 window.location.href 跳转到独立的 email.html 文件
       setTimeout(() => {
         window.location.href = '/email.html';
       }, 1200);
@@ -191,9 +255,6 @@ const handleLogin = async () => {
   }
 }
 
-/**
- * 注册核心逻辑
- */
 const handleRegister = async () => {
   const valid = await loginFormRef.value.validate().catch(() => false);
   if (!valid) return;
@@ -202,29 +263,29 @@ const handleRegister = async () => {
   showAlert.value = false;
 
   try {
-    // 调用后端的注册接口
-    const res = await axios.post('http://localhost:8081/sys/user/register', {
+    const res = await axios.post(`http://localhost:8081/sys/user/register?captcha=${form.captcha}`, {
       username: form.username,
-      password: form.password
+      password: form.password,
+      email: form.email,
+      emailAuthCode: form.emailAuthCode
     });
 
     if (res.data.code === 200) {
-      alertMsg.value = '注册成功！请切换至登录模式';
+      alertMsg.value = '节点注册成功！请使用新凭证登录';
       alertType.value = 'success';
-      ElMessage.success('新节点注册成功，请登录');
+      ElMessage.success('配置已入库，安全隔离生效');
 
-      // 注册成功后自动切回登录模式
       setTimeout(() => {
         isLoginMode.value = true;
         form.confirmPassword = '';
         showAlert.value = false;
       }, 1500);
     } else {
-      alertMsg.value = res.data.msg || '注册失败，该账号可能已被占用';
+      alertMsg.value = res.data.msg || '注册失败，拦截生效';
       alertType.value = 'error';
     }
   } catch (error) {
-    alertMsg.value = '网络请求异常，请确认后端注册接口已部署';
+    alertMsg.value = '网络请求异常，请确认后端接口与跨域配置';
     alertType.value = 'error';
   } finally {
     loading.value = false;
@@ -234,7 +295,7 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-/* 核心修改点：加入 position: fixed 和 z-index 强行霸占全屏，干掉白边！ */
+/* 样式部分保持不变，保持美观 */
 .login-page {
   position: fixed;
   top: 0;
@@ -258,9 +319,28 @@ const handleRegister = async () => {
   z-index: 0;
   animation: float 10s ease-in-out infinite alternate;
 }
-.orb-primary { width: 400px; height: 400px; background: rgba(99, 102, 241, 0.25); top: -100px; left: -100px; }
-.orb-secondary { width: 300px; height: 300px; background: rgba(139, 92, 246, 0.2); bottom: -50px; right: -50px; animation-delay: -5s; }
-@keyframes float { 0% { transform: translate(0, 0); } 100% { transform: translate(50px, 50px); } }
+
+.orb-primary {
+  width: 400px;
+  height: 400px;
+  background: rgba(99, 102, 241, 0.25);
+  top: -100px;
+  left: -100px;
+}
+
+.orb-secondary {
+  width: 300px;
+  height: 300px;
+  background: rgba(139, 92, 246, 0.2);
+  bottom: -50px;
+  right: -50px;
+  animation-delay: -5s;
+}
+
+@keyframes float {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(50px, 50px); }
+}
 
 .glass-panel {
   width: 450px;
@@ -273,10 +353,30 @@ const handleRegister = async () => {
   z-index: 10;
 }
 
-.login-title { text-align: center; margin-bottom: 35px; }
-.brand { margin: 0; font-size: 32px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; letter-spacing: 1px; }
+.login-title {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.brand {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 1px;
+}
+
 .brand span { color: #6366f1; }
-.subtitle { color: #94a3b8; font-size: 14px; margin-top: 10px; letter-spacing: 1px; }
+
+.subtitle {
+  color: #94a3b8;
+  font-size: 14px;
+  margin-top: 10px;
+  letter-spacing: 1px;
+}
 
 :deep(.el-input__wrapper) {
   background-color: #1e293b !important;
@@ -286,17 +386,31 @@ const handleRegister = async () => {
   padding: 8px 15px;
   transition: all 0.3s;
 }
-:deep(.el-input__wrapper.is-focus) { border-color: #6366f1 !important; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important; }
+
+:deep(.el-input__wrapper.is-focus) {
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important;
+}
+
 :deep(.el-input__inner) { color: #f8fafc !important; }
 :deep(.el-input__inner::placeholder) { color: #64748b !important; }
 
 .login-btn-grad {
-  width: 100%; height: 50px; font-size: 16px; font-weight: 600; border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1, #4f46e5) !important; border: none !important;
-  box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.4); transition: transform 0.2s, box-shadow 0.2s !important; color: #fff !important;
+  width: 100%;
+  height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  border: none !important;
+  box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.4);
+  transition: transform 0.2s, box-shadow 0.2s !important;
+  color: #fff !important;
 }
+
 .login-btn-grad:hover {
-  transform: translateY(-2px); box-shadow: 0 15px 20px -3px rgba(99, 102, 241, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 15px 20px -3px rgba(99, 102, 241, 0.5);
   background: linear-gradient(135deg, #7c7ff5, #6366f1) !important;
 }
 
@@ -304,13 +418,13 @@ const handleRegister = async () => {
   margin-top: 15px;
   text-align: center;
 }
+
 :deep(.el-button--link) {
   color: #818cf8 !important;
   font-weight: 500;
 }
-:deep(.el-button--link:hover) {
-  color: #a5b4fc !important;
-}
+
+:deep(.el-button--link:hover) { color: #a5b4fc !important; }
 
 .alert-box-dark {
   margin-top: 20px;
@@ -319,5 +433,9 @@ const handleRegister = async () => {
   border-radius: 10px;
   color: #f8fafc;
 }
-:deep(.el-alert__title) { font-size: 14px; font-weight: 500; }
+
+:deep(.el-alert__title) {
+  font-size: 14px;
+  font-weight: 500;
+}
 </style>

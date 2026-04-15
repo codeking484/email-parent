@@ -99,7 +99,7 @@ public class SysTodoController {
 
         try {
             sysTodo.setUpdateTime(LocalDateTime.now());
-            // 注意：这里前端传什么，MyBatis-Plus 就更新什么，通常是 id 和 done
+            // 注意：这里前端传什么，MyBatis-Plus 就更新什么
             boolean success = sysTodoService.updateById(sysTodo);
 
             result.put("code", success ? 200 : 500);

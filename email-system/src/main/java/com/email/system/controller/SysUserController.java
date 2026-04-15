@@ -7,41 +7,62 @@ import com.email.system.service.SysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime; // 新增了时间包，用于注册时记录时间
+import jakarta.servlet.http.HttpSession;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 
 /**
- * 用户控制器（登录、注册与账号设置接口）
+ * 用户控制器
  */
 @RestController
 @RequestMapping("/sys/user")
-@CrossOrigin(origins = "*", maxAge = 3600) // 开放全域跨域，防止本地打开 HTML 报错
+// 核心修改：使用 originPatterns 并允许发送 Cookie (allowCredentials)，确保验证码 Session 不丢失
+@CrossOrigin(originPatterns = "*", allowCredentials = "true", maxAge = 3600)
 public class SysUserController {
 
     @Autowired
     private SysUserService sysUserService;
 
+    // 密码格式正则：6-16位，必须包含字母和数字
+    private static final String PWD_REGEX = "^(?=.*[0-9])(?=.*[a-zA-Z]).{6,16}$";
+
+    /**
+     * 获取注册验证码 (仅在后端控制台显示)
+     */
+    @GetMapping("/getConsoleCaptcha")
+    public Map<String, Object> getConsoleCaptcha(HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        // 1. 生成 4 位随机验证码
+        String code = String.valueOf(new Random().nextInt(8999) + 1000);
+
+        // 2. 存入 Session 供注册时校验
+        session.setAttribute("reg_captcha", code);
+
+        // 3. 核心步骤：直接在后端控制台打印！
+        System.out.println("\n" + "=".repeat(40));
+        System.out.println("   [注册验证码] 收到申请，验证码为: " + code);
+        System.out.println("=".repeat(40) + "\n");
+
+        result.put("code", 200);
+        result.put("msg", "验证码已生成，请在 IDE 控制台查看");
+        return result;
+    }
+
     /**
      * 登录接口
      */
     @PostMapping("/login")
-    public Map<String, Object> login(@RequestBody LoginRequest loginRequest) {
+    public Map<String, Object> login(@RequestBody LoginRequest loginRequest, HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
-        // 1. 校验参数
-        if (loginRequest.getUsername() == null || loginRequest.getPassword() == null) {
-            result.put("code", 400);
-            result.put("msg", "用户名或密码不能为空");
-            return result;
-        }
-
-        // 2. 查询用户
+        // 查询用户
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(SysUser::getUsername, loginRequest.getUsername());
         SysUser sysUser = sysUserService.getOne(queryWrapper);
 
-        // 3. 验证用户和密码
         if (sysUser == null) {
             result.put("code", 401);
             result.put("msg", "用户名不存在");
@@ -53,58 +74,66 @@ public class SysUserController {
             result.put("msg", "登录成功");
             result.put("data", sysUser);
         }
-
         return result;
     }
 
     /**
-     * 注册新账号接口 (新增功能)
+     * 注册新账号接口
      */
     @PostMapping("/register")
-    public Map<String, Object> register(@RequestBody SysUser sysUser) {
+    public Map<String, Object> register(@RequestBody SysUser sysUser, @RequestParam String captcha, HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
-        // 1. 基本参数校验
-        if (sysUser.getUsername() == null || sysUser.getUsername().trim().isEmpty() ||
-                sysUser.getPassword() == null || sysUser.getPassword().trim().isEmpty()) {
+        // 1. 验证码校验 (从 Session 获取)
+        String sessionCode = (String) session.getAttribute("reg_captcha");
+        if (sessionCode == null || !sessionCode.equalsIgnoreCase(captcha)) {
             result.put("code", 400);
-            result.put("msg", "用户名或密码不能为空");
+            result.put("msg", "验证码错误、已失效或未获取验证码");
             return result;
         }
 
-        // 2. 检查账号是否已被注册
+        // 2. 必填参数校验
+        if (sysUser.getUsername() == null || sysUser.getPassword() == null ||
+                sysUser.getEmail() == null || sysUser.getEmail().trim().isEmpty() ||
+                sysUser.getEmailAuthCode() == null || sysUser.getEmailAuthCode().trim().isEmpty()) {
+            result.put("code", 400);
+            result.put("msg", "用户名、密码、绑定的邮箱及授权码均不能为空");
+            return result;
+        }
+
+        // 3. 密码格式校验
+        if (!sysUser.getPassword().matches(PWD_REGEX)) {
+            result.put("code", 400);
+            result.put("msg", "密码格式不正确：须为6-16位，且包含字母和数字");
+            return result;
+        }
+
+        // 4. 查重
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(SysUser::getUsername, sysUser.getUsername());
-        long count = sysUserService.count(queryWrapper);
-
-        if (count > 0) {
-            result.put("code", 409); // 409 冲突状态码
+        if (sysUserService.count(queryWrapper) > 0) {
+            result.put("code", 409);
             result.put("msg", "该账号名称已被占用，请换一个试试");
             return result;
         }
 
-        // 3. 执行注册逻辑 (初始化新用户)
+        // 5. 保存入库
         try {
-            // 默认设置为普通用户权限 (0-普通用户, 1-管理员)
             sysUser.setRole(0);
             sysUser.setCreateTime(LocalDateTime.now());
             sysUser.setUpdateTime(LocalDateTime.now());
-
-            // 存入数据库
-            boolean success = sysUserService.save(sysUser);
-
-            if (success) {
+            if (sysUserService.save(sysUser)) {
+                session.removeAttribute("reg_captcha"); // 注册成功后销毁
                 result.put("code", 200);
                 result.put("msg", "注册成功");
             } else {
                 result.put("code", 500);
-                result.put("msg", "数据库保存失败，请检查数据表结构");
+                result.put("msg", "数据库保存失败");
             }
         } catch (Exception e) {
             result.put("code", 500);
             result.put("msg", "系统异常：" + e.getMessage());
         }
-
         return result;
     }
 
@@ -114,41 +143,29 @@ public class SysUserController {
     @PostMapping("/updatePwd")
     public Map<String, Object> updatePwd(@RequestBody Map<String, String> params) {
         Map<String, Object> result = new HashMap<>();
-
-        // 获取前端传来的参数。如果前端没传用户名，我们默认修改 "admin" 的密码
         String username = params.getOrDefault("username", "admin");
         String oldPassword = params.get("oldPassword");
         String newPassword = params.get("newPassword");
 
-        // 1. 校验参数是否为空
-        if (oldPassword == null || newPassword == null || oldPassword.isEmpty() || newPassword.isEmpty()) {
+        if (newPassword == null || !newPassword.matches(PWD_REGEX)) {
             result.put("code", 400);
-            result.put("msg", "原密码和新密码不能为空");
+            result.put("msg", "新密码须为6-16位，且包含字母和数字");
             return result;
         }
 
-        // 2. 查出当前用户
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(SysUser::getUsername, username);
         SysUser sysUser = sysUserService.getOne(queryWrapper);
 
-        // 3. 核心校验与更新逻辑
-        if (sysUser == null) {
-            result.put("code", 404);
-            result.put("msg", "找不到该账号信息");
-        } else if (!sysUser.getPassword().equals(oldPassword)) {
-            // 原密码不对，拒绝修改
+        if (sysUser == null || !sysUser.getPassword().equals(oldPassword)) {
             result.put("code", 401);
-            result.put("msg", "原密码输入不正确，请重试");
+            result.put("msg", "账号不存在或原密码错误");
         } else {
-            // 验证通过，覆盖新密码
             sysUser.setPassword(newPassword);
             sysUserService.updateById(sysUser);
-
             result.put("code", 200);
             result.put("msg", "密码修改成功");
         }
-
         return result;
     }
 }

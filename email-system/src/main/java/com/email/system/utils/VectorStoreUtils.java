@@ -19,14 +19,14 @@ import java.util.List;
 @Component
 public class VectorStoreUtils implements InitializingBean {
 
-    // 假设你在 application.yml 里配置了智谱的 key
+    // 在 application.yml 里配置了智谱的 key
     @Value("${zhipu.api.key:35345c0c43c54c748e6e2011c55e6763.PlWaDreZ3kbLHGnD}")
     private String apiKey;
 
     private EmbeddingModel embeddingModel;
     private EmbeddingStore<TextSegment> embeddingStore;
 
-    // 完美替代 @PostConstruct 的方案
+    // 替代 @PostConstruct 的方案
     @Override
     public void afterPropertiesSet() throws Exception {
         // 1. 初始化智谱的 Embedding 模型 (专门用来把文字转换为高维向量)

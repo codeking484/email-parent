@@ -51,14 +51,13 @@ public class SysNoticeController {
         Map<String, Object> res = new HashMap<>();
         try {
             if (notice.getId() == null) {
-                // 新增
                 notice.setCreateTime(LocalDateTime.now());
             } else {
                 // 编辑时，更新时间等操作可以在这里加
             }
             sysNoticeService.saveOrUpdate(notice);
 
-            // 【核心热更新】：如果通知状态为已发布 (1)，立刻同步进 AI 知识库
+            // 如果通知状态为已发布 (1)，立刻同步进 AI 知识库
             if (notice.getIsActive() != null && notice.getIsActive() == 1) {
                 String noticeText = "【企业官方通知】标题：" + notice.getTitle() + "。内容：" + notice.getContent();
                 vectorStoreUtils.addDocument(noticeText);
