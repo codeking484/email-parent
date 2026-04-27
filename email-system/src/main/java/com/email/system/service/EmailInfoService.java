@@ -3,6 +3,8 @@ package com.email.system.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.email.system.entity.EmailInfo;
+import java.util.Map;
+
 
 /**
  * 邮件信息Service接口
@@ -16,4 +18,13 @@ public interface EmailInfoService extends IService<EmailInfo> {
      */
     Page<EmailInfo> getEmailList(Integer pageNum, Integer pageSize);
     String generateSmartReply(EmailInfo mail);
+    /**
+     * IMAP 同步邮件（收件箱/发件箱）
+     * @param userId 用户ID
+     * @param userEmail 用户邮箱
+     * @param emailAuthCode 授权码
+     * @param folder inbox 或 sent
+     * @param limit 最大拉取条数
+     */
+    Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder, int limit);
 }

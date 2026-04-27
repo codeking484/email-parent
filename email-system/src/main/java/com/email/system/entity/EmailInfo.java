@@ -47,4 +47,8 @@ public class EmailInfo {
      * 回收站标记：0-正常, 1-已移入回收站
      */
     private Integer isDelete;
+    /**
+     * 邮件唯一标识 (IMAP Message-ID, 用于同步去重)
+     */
+    private String messageId;
 }

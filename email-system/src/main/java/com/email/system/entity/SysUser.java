@@ -40,5 +40,5 @@ public class SysUser {
 
     private LocalDateTime updateTime;
 
-    // 底下那几十行手写的 equals、hashCode 和 toString 全部删掉，@Data 会自动搞定！
+
 }

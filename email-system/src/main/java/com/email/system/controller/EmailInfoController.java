@@ -6,7 +6,6 @@ import com.email.system.entity.SysUser;
 import com.email.system.service.EmailInfoService;
 import com.email.system.service.SysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -16,7 +15,8 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties; // 关键导包
+import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
 @RequestMapping("/api/email/info")
@@ -31,6 +31,12 @@ public class EmailInfoController {
 
     @Autowired
     private JavaMailSender mailSender;
+
+    /**
+     * 发送器缓存：避免每次发信都重新创建 JavaMailSender 和配置 Properties
+     * key = 用户邮箱, value = 预配置好的发送器实例
+     */
+    private final ConcurrentHashMap<String, JavaMailSenderImpl> senderCache = new ConcurrentHashMap<>();
 
     /**
      * 1. 邮件列表隔离
@@ -48,7 +54,6 @@ public class EmailInfoController {
             }
 
             LambdaQueryWrapper<EmailInfo> wrapper = new LambdaQueryWrapper<>();
-            // 【核心隔离】只查自己的
             wrapper.eq(EmailInfo::getUserId, user.getId());
 
             if ("trash".equals(folder)) {
@@ -102,36 +107,44 @@ public class EmailInfoController {
     }
 
     /**
-     * 3. 发送功能 (163/QQ 强力兼容版)
+     * 3. 发送功能 (163/QQ 强力兼容版 + 发送器缓存优化)
      */
     @PostMapping("/send")
     public Map<String, Object> sendRealEmail(@RequestBody EmailInfo emailInfo, @RequestParam String currentUsername) {
         Map<String, Object> result = new HashMap<>();
+        SysUser user = null;
         try {
-            // 获取当前登录用户在注册时绑定的邮箱和授权码
-            SysUser user = sysUserService.getOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, currentUsername));
+            user = sysUserService.getOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, currentUsername));
             if (user == null || user.getEmail() == null || user.getEmailAuthCode() == null) {
                 result.put("code", 403);
                 result.put("msg", "请先在注册时绑定正确的邮箱和授权码");
                 return result;
             }
 
-            // 动态构建发送器
-            JavaMailSenderImpl customSender = new JavaMailSenderImpl();
-            String host = user.getEmail().toLowerCase().endsWith("@163.com") ? "smtp.163.com" : "smtp.qq.com";
-            customSender.setHost(host);
-            customSender.setPort(465); // 163 和 QQ 都支持 465 SSL
-            customSender.setUsername(user.getEmail());
-            customSender.setPassword(user.getEmailAuthCode());
-            customSender.setDefaultEncoding("UTF-8");
+            // 优化：优先从缓存获取发送器，避免重复创建和 SSL 握手
+            JavaMailSenderImpl customSender = senderCache.get(user.getEmail());
+            if (customSender == null) {
+                String host = user.getEmail().toLowerCase().endsWith("@163.com") ? "smtp.163.com" : "smtp.qq.com";
+                customSender = new JavaMailSenderImpl();
+                customSender.setHost(host);
+                customSender.setPort(465);
+                customSender.setUsername(user.getEmail());
+                customSender.setPassword(user.getEmailAuthCode());
+                customSender.setDefaultEncoding("UTF-8");
 
-            // 核心安全配置：这是 163 之前发不出的“药方”
-            Properties props = customSender.getJavaMailProperties();
-            props.put("mail.smtp.auth", "true");
-            props.put("mail.smtp.ssl.enable", "true"); // 必须开启
-            props.put("mail.smtp.socketFactory.port", "465");
-            props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
-            props.put("mail.smtp.ssl.protocols", "TLSv1.2"); // 强指引 SSL 协议版本
+                Properties props = customSender.getJavaMailProperties();
+                props.put("mail.smtp.auth", "true");
+                props.put("mail.smtp.ssl.enable", "true");
+                props.put("mail.smtp.socketFactory.port", "465");
+                props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
+                props.put("mail.smtp.ssl.protocols", "TLSv1.2");
+                // 优化：新增超时配置，防止连接挂死
+                props.put("mail.smtp.connectiontimeout", "5000");
+                props.put("mail.smtp.timeout", "10000");
+                props.put("mail.smtp.writetimeout", "10000");
+
+                senderCache.put(user.getEmail(), customSender);
+            }
 
             // 组装邮件
             SimpleMailMessage message = new SimpleMailMessage();
@@ -156,13 +169,13 @@ public class EmailInfoController {
             result.put("msg", "发送成功");
         } catch (Exception e) {
             e.printStackTrace();
+            // 发送失败时清除缓存，下次重新创建
+            if (user != null) senderCache.remove(user.getEmail());
             result.put("code", 500);
             result.put("msg", "发送失败: " + e.getMessage());
         }
         return result;
     }
-
-    // --- 以下功能逻辑未变，仅在必要处建议前端传参 ---
 
     @PostMapping("/trash/{id}")
     public Map<String, Object> toggleTrash(@PathVariable Long id, @RequestParam(defaultValue = "1") Integer isDelete) {
@@ -238,5 +251,29 @@ public class EmailInfoController {
         Map<String, Object> res = new HashMap<>();
         res.put("code", 200);
         return res;
+    }
+
+    /**
+     * IMAP 同步邮件（收件箱/发件箱）
+     */
+    @PostMapping("/sync")
+    public Map<String, Object> syncEmails(@RequestParam(defaultValue = "inbox") String folder,
+                                          @RequestParam(defaultValue = "100") Integer limit,
+                                          @RequestParam String currentUsername) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            SysUser user = sysUserService.getOne(
+                    new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, currentUsername));
+            if (user == null || user.getEmail() == null || user.getEmailAuthCode() == null) {
+                result.put("code", 403);
+                result.put("msg", "请先绑定邮箱和授权码");
+                return result;
+            }
+            return emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder, limit);
+        } catch (Exception e) {
+            result.put("code", 500);
+            result.put("msg", "同步异常: " + e.getMessage());
+        }
+        return result;
     }
 }

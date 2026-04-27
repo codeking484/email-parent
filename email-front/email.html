@@ -81,6 +81,10 @@
         .el-tooltip__trigger:focus { outline: none; }
         .mail-subject { cursor: pointer; transition: color 0.2s; }
         .mail-subject:hover { color: var(--sm-primary); }
+
+        /* 同步按钮区域样式 */
+        .sync-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+        .sync-bar .el-button { font-weight: 600; }
     </style>
 </head>
 <body>
@@ -227,6 +231,15 @@
             </div>
 
             <div v-if="viewMode === 'mail'" class="table-wrap">
+                <!-- ====== 同步按钮区域（仅在收件箱和已发送页显示） ====== -->
+                <div class="sync-bar" v-if="activeMenu === 'inbox' || activeMenu === 'sent'">
+                    <el-button type="success" icon="refresh" :loading="syncLoading" @click="syncEmails">
+                        {{ syncLoading ? '正在同步...' : '同步邮件' }}
+                    </el-button>
+                    <span style="font-size: 12px; color: #94a3b8;">从您的授权邮箱拉取最新邮件（最多100封）</span>
+                    <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
+                </div>
+                <!-- ====== 邮件表格 ====== -->
                 <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed">
                     <el-table-column width="50" align="center">
                         <template #default="scope">
@@ -445,6 +458,10 @@
             const currentNotice = ref({});
             const noticeForm = ref({ id: null, title: '', content: '', isActive: 1 });
 
+            // ====== 新增：同步相关状态 ======
+            const syncLoading = ref(false);
+            const syncResult = ref('');
+
             const fetchNotices = async () => {
                 try {
                     const res = await axios.get('http://localhost:8081/api/notice/list');
@@ -507,7 +524,6 @@
                 }
             };
 
-            // 🔥 修改点：带上 currentUsername
             const fetchTodos = async () => {
                 try {
                     const res = await axios.get(`http://localhost:8081/api/todo/list?username=${currentAdmin.value}`);
@@ -551,7 +567,6 @@
                 currentDay.value = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()];
             };
 
-            // 🔥 修改点：URL 参数增加 currentUsername
             const loadStats = async () => {
                 try {
                     const res = await axios.get(`http://localhost:8081/api/email/info/stats?currentUsername=${currentAdmin.value}`);
@@ -559,7 +574,6 @@
                 } catch(e) { console.error("Stats fail"); }
             };
 
-            // 🔥 修改点：URL 参数增加 currentUsername
             const fetchContacts = async () => {
                 try {
                     const res = await axios.get(`http://localhost:8081/api/email/contact/list?currentUsername=${currentAdmin.value}`);
@@ -567,7 +581,6 @@
                 } catch(e) { console.error("Contacts fail"); }
             };
 
-            // 🔥 修改点：URL 参数增加 currentUsername 以便后端关联 userId
             const submitContact = async () => {
                 if (!contactForm.value.name || !contactForm.value.email) return ElMessage.warning('不能为空');
                 try {
@@ -597,9 +610,9 @@
 
             const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; fetchContacts(); };
 
-            // 🔥 修改点：URL 参数增加 currentUsername
             const goMail = async (folder) => {
                 viewMode.value = 'mail'; activeMenu.value = folder;
+                syncResult.value = '';
                 const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
                 emailList.value = res.data.data;
             };
@@ -646,10 +659,33 @@
 
             const openWrite = (to = '') => { mailForm.value = { recipient: to, subject: '', content: '' }; writeVisible.value = true; };
 
-            // 🔥 修改点：URL 参数增加 currentUsername
             const sendMail = async () => {
                 await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, mailForm.value);
                 ElMessage.success('已发送'); writeVisible.value = false;
+            };
+
+            // ====== 新增：IMAP 同步邮件方法 ======
+            const syncEmails = async () => {
+                syncLoading.value = true;
+                syncResult.value = '';
+                try {
+                    const folder = activeMenu.value;
+                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&limit=100&currentUsername=${currentAdmin.value}`);
+                    if (res.data.code === 200) {
+                        syncResult.value = res.data.msg;
+                        ElMessage.success(res.data.msg);
+                        await goMail(activeMenu.value);
+                        loadStats();
+                    } else {
+                        ElMessage.error(res.data.msg);
+                        syncResult.value = '同步失败';
+                    }
+                } catch (e) {
+                    ElMessage.error('同步请求异常');
+                    syncResult.value = '网络异常';
+                } finally {
+                    syncLoading.value = false;
+                }
             };
 
             const formatTime = (t) => t ? t.replace('T', ' ').substring(5, 16) : '';
@@ -665,6 +701,7 @@
                 todoList, currentTime, currentDateStr, currentDay, contactVisible, contactForm,
                 detailVisible, currentMail, openDetail,
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
+                syncLoading, syncResult, syncEmails,
 
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout,
