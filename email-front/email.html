@@ -101,6 +101,7 @@
                 <el-menu-item index="trash" @click="goMail('trash')"><el-icon><delete /></el-icon><span>回收站</span></el-menu-item>
                 <el-menu-item index="contact" @click="goContact"><el-icon><user /></el-icon><span>通讯录</span></el-menu-item>
                 <el-menu-item index="notice" @click="goNotice"><el-icon><bell /></el-icon><span>企业通知</span></el-menu-item>
+                <el-menu-item index="todo" @click="goTodo"><el-icon><document-checked /></el-icon><span>待办事项</span></el-menu-item>
 
                 <div class="menu-group-title" style="margin-top: 15px;">系统设置</div>
                 <el-menu-item index="profile" @click="goProfile"><el-icon><setting /></el-icon><span>账户中心</span></el-menu-item>
@@ -280,9 +281,12 @@
                     <el-table-column prop="name" label="姓名" width="200"></el-table-column>
                     <el-table-column prop="email" label="邮箱地址"></el-table-column>
                     <el-table-column prop="remark" label="分类备注"></el-table-column>
-                    <el-table-column label="管理" width="120" align="center">
+                    <el-table-column label="管理" width="160" align="center">
                         <template #default="scope">
-                            <el-button-group><el-button icon="edit" size="small" @click="openWrite(scope.row.email)" /><el-button icon="delete" type="danger" plain size="small" @click="delContact(scope.row.id)" /></el-button-group>
+                            <div style="display: flex; gap: 8px; justify-content: center;">
+                                <el-button icon="edit" size="small" @click="openContactEdit(scope.row)">编辑</el-button>
+                                <el-button icon="delete" type="danger" plain size="small" @click="delContact(scope.row.id)">删除</el-button>
+                            </div>
                         </template>
                     </el-table-column>
                 </el-table>
@@ -290,7 +294,7 @@
 
             <div v-if="viewMode === 'notice'" class="table-wrap">
                 <div style="margin-bottom: 20px;">
-                    <el-button type="primary" icon="plus" @click="openNoticeEdit()">发布新通知</el-button>
+                    <el-button type="primary" icon="plus" @click="openNoticeEdit()" v-if="currentAdmin === 'admin'">发布新通知</el-button>
                 </div>
                 <el-table :data="noticeList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed">
                     <el-table-column prop="title" label="通知标题" min-width="250">
@@ -312,10 +316,35 @@
                     </el-table-column>
                     <el-table-column label="管理操作" width="160" align="center" fixed="right">
                         <template #default="scope">
-                            <el-button-group>
-                                <el-button icon="edit" size="small" @click="openNoticeEdit(scope.row)" />
-                                <el-button icon="delete" type="danger" plain size="small" @click="deleteNotice(scope.row.id)" />
-                            </el-button-group>
+                            <div style="display: flex; gap: 8px; justify-content: center;" v-if="currentAdmin === 'admin'">
+                                <el-button icon="edit" size="small" @click="openNoticeEdit(scope.row)">编辑</el-button>
+                                <el-button icon="delete" type="danger" plain size="small" @click="deleteNotice(scope.row.id)">删除</el-button>
+                            </div>
+                            <span v-else style="color: #94a3b8; font-size: 12px;">仅管理员可操作</span>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+
+            <div v-if="viewMode === 'todo'" class="table-wrap">
+                <div style="margin-bottom: 20px;">
+                    <el-button type="primary" icon="plus" @click="addTodo">新增待办</el-button>
+                </div>
+                <el-table :data="todoList" table-layout="fixed">
+                    <el-table-column prop="text" label="待办内容" min-width="300"></el-table-column>
+                    <el-table-column prop="done" label="状态" width="120" align="center">
+                        <template #default="scope">
+                            <el-tag :type="scope.row.done === 1 ? 'success' : 'info'" size="small">
+                                {{ scope.row.done === 1 ? '已完成' : '未完成' }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="操作" width="140" align="center">
+                        <template #default="scope">
+                            <div style="display: flex; gap: 8px; justify-content: center;">
+                                <el-button icon="check" size="small" @click="toggleTodoStatus(scope.row)">完成</el-button>
+                                <el-button icon="delete" type="danger" plain size="small" @click="deleteTodo(scope.row.id, scope.$index)">删除</el-button>
+                            </div>
                         </template>
                     </el-table-column>
                 </el-table>
@@ -353,6 +382,25 @@
                         </div>
                     </el-form>
                 </div>
+
+                <div class="table-wrap" style="padding: 35px 40px;">
+                    <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
+                        <el-icon color="#10b981"><Message /></el-icon> 邮件配置：绑定邮箱与授权码
+                    </h3>
+                    <el-form label-position="top" style="margin-top: 25px;">
+                        <el-form-item label="绑定邮箱地址" style="margin-bottom: 25px;">
+                            <el-input v-model="profileForm.email" placeholder="请输入您的邮箱地址（如 example@163.com）" size="large" />
+                        </el-form-item>
+                        <el-form-item label="SMTP/IMAP 授权码">
+                            <el-input v-model="profileForm.emailAuthCode" type="password" show-password placeholder="请输入邮箱授权码（非邮箱登录密码）" size="large" />
+                        </el-form-item>
+                        <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+                            <el-button type="success" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdateProfile">
+                                更新邮件配置
+                            </el-button>
+                        </div>
+                    </el-form>
+                </div>
             </div>
         </div>
     </main>
@@ -366,6 +414,18 @@
         <template #footer>
             <el-button @click="contactVisible = false">取消</el-button>
             <el-button type="primary" @click="submitContact">保存联系人</el-button>
+        </template>
+    </el-dialog>
+
+    <el-dialog v-model="contactEditVisible" title="编辑联系人" width="500px">
+        <el-form label-position="top">
+            <el-form-item label="姓名"><el-input v-model="contactEditForm.name" placeholder="请输入联系人姓名" /></el-form-item>
+            <el-form-item label="邮箱地址"><el-input v-model="contactEditForm.email" placeholder="example@mail.com" /></el-form-item>
+            <el-form-item label="分类备注"><el-input v-model="contactEditForm.remark" placeholder="如：重要客户、开发团队等" /></el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="contactEditVisible = false">取消</el-button>
+            <el-button type="primary" @click="submitContactEdit">保存修改</el-button>
         </template>
     </el-dialog>
 
@@ -450,6 +510,9 @@
 
             const contactVisible = ref(false);
             const contactForm = ref({ name: '', email: '', remark: '' });
+            const contactEditVisible = ref(false);
+            const contactEditForm = ref({ id: null, name: '', email: '', phone: '', remark: '' });
+            const profileForm = ref({ email: '', emailAuthCode: '' });
             const todoList = ref([]);
 
             const noticeList = ref([]);
@@ -598,6 +661,47 @@
                 fetchContacts();
             };
 
+            const openContactEdit = (contact) => {
+                contactEditForm.value = {
+                    id: contact.id,
+                    name: contact.name,
+                    email: contact.email,
+                    phone: contact.phone,
+                    remark: contact.remark
+                };
+                contactEditVisible.value = true;
+            };
+
+            const submitContactEdit = async () => {
+                if (!contactEditForm.value.name || !contactEditForm.value.email) return ElMessage.warning('姓名和邮箱不能为空');
+                try {
+                    const res = await axios.put(`http://localhost:8081/api/email/contact/update?currentUsername=${currentAdmin.value}`, contactEditForm.value);
+                    if (res.data.code === 200) {
+                        ElMessage.success('修改成功');
+                        contactEditVisible.value = false;
+                        fetchContacts();
+                    } else {
+                        ElMessage.error('修改失败');
+                    }
+                } catch (e) { ElMessage.error('网络异常'); }
+            };
+
+            const submitUpdateProfile = async () => {
+                if (!profileForm.value.email || !profileForm.value.emailAuthCode) return ElMessage.warning('邮箱和授权码不能为空');
+                try {
+                    const res = await axios.post('http://localhost:8081/sys/user/updateProfile', {
+                        username: currentAdmin.value,
+                        email: profileForm.value.email,
+                        emailAuthCode: profileForm.value.emailAuthCode
+                    });
+                    if (res.data.code === 200) {
+                        ElMessage.success('邮件配置更新成功');
+                    } else {
+                        ElMessage.error(res.data.msg);
+                    }
+                } catch (e) { ElMessage.error('网络异常'); }
+            };
+
             const goHome = () => {
                 viewMode.value = 'home';
                 activeMenu.value = 'home';
@@ -608,7 +712,9 @@
                 fetchNotices();
             };
 
-            const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; fetchContacts(); };
+            const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; currentPageTitle.value = '通讯录管理'; fetchContacts(); };
+
+            const goTodo = () => { viewMode.value = 'todo'; activeMenu.value = 'todo'; currentPageTitle.value = '待办事项管理'; fetchTodos(); };
 
             const goMail = async (folder) => {
                 viewMode.value = 'mail'; activeMenu.value = folder;
@@ -702,11 +808,13 @@
                 detailVisible, currentMail, openDetail,
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
                 syncLoading, syncResult, syncEmails,
+                contactEditVisible, contactEditForm, profileForm,
 
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
-                goProfile, handleLogout,
+                goProfile, handleLogout, goTodo,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
-                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, addTodo, deleteTodo, toggleTodoStatus, submitContact, delContact
+                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, addTodo, deleteTodo, toggleTodoStatus,
+                submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile
             };
         }
     });

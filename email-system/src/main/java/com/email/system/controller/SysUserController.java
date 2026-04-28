@@ -168,4 +168,38 @@ public class SysUserController {
         }
         return result;
     }
+
+    /**
+     * 更新账户信息：绑定邮箱和SMTP授权码
+     */
+    @PostMapping("/updateProfile")
+    public Map<String, Object> updateProfile(@RequestBody Map<String, String> params) {
+        Map<String, Object> result = new HashMap<>();
+        String username = params.get("username");
+        String email = params.get("email");
+        String emailAuthCode = params.get("emailAuthCode");
+
+        if (username == null || email == null || emailAuthCode == null) {
+            result.put("code", 400);
+            result.put("msg", "参数不完整");
+            return result;
+        }
+
+        LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(SysUser::getUsername, username);
+        SysUser sysUser = sysUserService.getOne(queryWrapper);
+
+        if (sysUser == null) {
+            result.put("code", 404);
+            result.put("msg", "用户不存在");
+        } else {
+            sysUser.setEmail(email);
+            sysUser.setEmailAuthCode(emailAuthCode);
+            sysUser.setUpdateTime(LocalDateTime.now());
+            sysUserService.updateById(sysUser);
+            result.put("code", 200);
+            result.put("msg", "账户信息更新成功");
+        }
+        return result;
+    }
 }

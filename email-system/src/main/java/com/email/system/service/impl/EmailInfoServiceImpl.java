@@ -13,6 +13,7 @@ import dev.langchain4j.store.embedding.EmbeddingMatch;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeUtility;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -251,8 +252,6 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 if (msg.getSentDate() != null) {
                     emailInfo.setSendTime(LocalDateTime.ofInstant(
                             msg.getSentDate().toInstant(), ZoneId.systemDefault()));
-                } else {
-                    emailInfo.setSendTime(LocalDateTime.now());
                 }
 
                 emailInfo.setType("inbox".equals(folder) ? 0 : 1);
@@ -297,13 +296,22 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
     }
 
     /**
-     * 解析地址数组，提取真实邮箱地址
+     * 解析地址数组，提取发件人名称与邮箱（解码MIME编码防止中文乱码）
      */
     private String getAddress(Address[] addresses) {
         if (addresses == null || addresses.length == 0) return "未知";
         Address addr = addresses[0];
         if (addr instanceof InternetAddress) {
-            String email = ((InternetAddress) addr).getAddress();
+            InternetAddress iAddr = (InternetAddress) addr;
+            String email = iAddr.getAddress();
+            String personal = iAddr.getPersonal();
+            if (personal != null && !personal.isEmpty()) {
+                try {
+                    personal = MimeUtility.decodeText(personal);
+                } catch (Exception ignored) {
+                }
+                return personal + " <" + email + ">";
+            }
             return (email != null) ? email : addr.toString();
         }
         return addr.toString();
