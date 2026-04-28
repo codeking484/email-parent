@@ -19,11 +19,10 @@ public class AiEngineUtils {
     private static final String API_KEY = "35345c0c43c54c748e6e2011c55e6763.PlWaDreZ3kbLHGnD";
     private static final String API_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
 
-    // 优化：连接池复用 + 超时设置，防止 AI 响应过慢导致线程阻塞
     private final OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
             .connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES))
             .build();
 
@@ -34,6 +33,7 @@ public class AiEngineUtils {
             // 1. 使用 Jackson 安全构建请求体，自动处理所有特殊字符转义
             ObjectNode rootNode = mapper.createObjectNode();
             rootNode.put("model", "glm-4-flash");
+            rootNode.put("max_tokens", 500);
 
             ArrayNode messages = rootNode.putArray("messages");
             ObjectNode message = messages.addObject();

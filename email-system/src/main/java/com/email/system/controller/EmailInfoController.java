@@ -112,7 +112,7 @@ public class EmailInfoController {
             res.put("code", 200);
             res.put("total", emailInfoService.count(baseWrapper));
             res.put("sent", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getType, 1)));
-            res.put("unread", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getStatus, 0)));
+            res.put("unread", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getType, 0)));
             res.put("stars", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getIsStar, 1)));
         } catch (Exception e) {
             res.put("code", 500);
@@ -305,7 +305,7 @@ public class EmailInfoController {
     }
 
     /**
-     * IMAP 同步邮件（收件箱/发件箱），同步返回结果供前端展示
+     * IMAP 同步邮件（收件箱/发件箱），@Async 异步执行，接口秒回
      */
     @PostMapping("/sync")
     public Map<String, Object> syncEmails(@RequestParam(defaultValue = "inbox") String folder,
@@ -319,7 +319,9 @@ public class EmailInfoController {
                 result.put("msg", "请先绑定邮箱和授权码");
                 return result;
             }
-            result = emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
+            emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
+            result.put("code", 200);
+            result.put("msg", "同步已启动，后台处理中...");
         } catch (Exception e) {
             result.put("code", 500);
             result.put("msg", "同步异常: " + e.getMessage());

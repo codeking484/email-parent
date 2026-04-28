@@ -574,8 +574,12 @@
             </div>
 
             <div v-if="viewMode === 'contact'" class="table-wrap">
-                <div style="margin-bottom: 20px;"><el-button type="success" icon="plus" @click="contactVisible = true">新增联系人</el-button></div>
-                <el-table :data="contactList" table-layout="fixed">
+                <div style="margin-bottom: 20px; display:flex; gap:10px;">
+                    <el-button type="success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
+                    <el-button type="primary" icon="promotion" @click="groupSend" :disabled="selectedContacts.length === 0">群发邮件 ({{selectedContacts.length}})</el-button>
+                </div>
+                <el-table :data="contactList" table-layout="fixed" @selection-change="handleContactSelection">
+                    <el-table-column type="selection" width="55" />
                     <el-table-column prop="name" label="姓名" width="200"></el-table-column>
                     <el-table-column prop="email" label="邮箱地址"></el-table-column>
                     <el-table-column prop="remark" label="分类备注"></el-table-column>
@@ -832,6 +836,7 @@
             const currentPageTitle = ref('系统控制中心');
             const emailList = ref([]);
             const contactList = ref([]);
+            const selectedContacts = ref([]);
             const stats = ref({ unread: 0, stars: 0, sent: 0, total: 0 });
             const writeVisible = ref(false);
             const mailForm = ref({ recipient: '', subject: '', content: '' });
@@ -1117,7 +1122,17 @@
                 fetchNotices();
             };
 
-            const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; currentPageTitle.value = '通讯录管理'; fetchContacts(); };
+            const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; currentPageTitle.value = '通讯录管理'; selectedContacts.value = []; fetchContacts(); };
+
+            const handleContactSelection = (rows) => { selectedContacts.value = rows; };
+
+            const groupSend = () => {
+                if (selectedContacts.value.length === 0) { ElMessage.warning('请先选择收件人'); return; }
+                const emails = selectedContacts.value.map(c => c.email).join(',');
+                mailForm.value = { id: null, recipient: emails, subject: '', content: '' };
+                attachList.value = [];
+                writeVisible.value = true;
+            };
 
             const goTodo = () => { viewMode.value = 'todo'; activeMenu.value = 'todo'; currentPageTitle.value = '待办事项管理'; fetchTodos(); };
 
@@ -1204,7 +1219,7 @@
             const toggleStar = async (row) => { await axios.post(`http://localhost:8081/api/email/info/star/${row.id}`); row.isStar = row.isStar === 1 ? 0 : 1; };
 
             const fetchAiReply = async (mail) => {
-                const loading = ElLoading.service({ text: 'AI正在分析语境与通知库...' });
+                const loading = ElLoading.service({ text: 'AI 正在极速阅读上下文并拟稿...' });
                 try {
                     const res = await axios.get(`http://localhost:8081/api/email/info/ai-reply/${mail.id}`);
                     mailForm.value = { recipient: mail.sender, subject: "RE: " + mail.subject, content: res.data.data };

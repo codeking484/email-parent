@@ -156,6 +156,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
     /**
      * 覆盖式 IMAP 邮件同步：拉取最新30封 → 不清洗不过滤 → 覆盖入库
      */
+    @Async
     @Override
     public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
         Map<String, Object> result = new HashMap<>();
