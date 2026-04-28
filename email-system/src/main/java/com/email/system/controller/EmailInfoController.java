@@ -155,7 +155,7 @@ public class EmailInfoController {
                 senderCache.put(user.getEmail(), customSender);
             }
 
-            // 构建MIME邮件（支持附件）
+            // 构建MIME邮件（multipart/mixed 模式，支持附件）
             MimeMessage mimeMessage = customSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
             helper.setFrom(user.getEmail());
@@ -163,11 +163,16 @@ public class EmailInfoController {
             helper.setSubject(subject);
             helper.setText(content, false);
 
-            // 添加附件
-            if (files != null) {
+            // 添加附件（确保 Content-Type 为 multipart/mixed）
+            if (files != null && !files.isEmpty()) {
                 for (MultipartFile file : files) {
-                    if (!file.isEmpty()) {
-                        helper.addAttachment(file.getOriginalFilename(), file);
+                    if (file != null && !file.isEmpty()) {
+                        String fileName = file.getOriginalFilename();
+                        if (fileName != null && !fileName.isEmpty()) {
+                            // 提取纯文件名（去掉浏览器可能带上的路径）
+                            fileName = new java.io.File(fileName).getName();
+                            helper.addAttachment(fileName, file);
+                        }
                     }
                 }
             }
@@ -276,7 +281,7 @@ public class EmailInfoController {
     }
 
     /**
-     * IMAP 同步邮件（收件箱/发件箱），同步阻塞等待完成
+     * IMAP 异步同步邮件（收件箱/发件箱），立即返回不阻塞
      */
     @PostMapping("/sync")
     public Map<String, Object> syncEmails(@RequestParam(defaultValue = "inbox") String folder,
@@ -290,10 +295,13 @@ public class EmailInfoController {
                 result.put("msg", "请先绑定邮箱和授权码");
                 return result;
             }
-            result = emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
+            // 异步执行，不阻塞 HTTP 线程
+            emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
+            result.put("code", 200);
+            result.put("msg", "同步任务已启动，后台处理中");
         } catch (Exception e) {
             result.put("code", 500);
-            result.put("msg", "同步异常: " + e.getMessage());
+            result.put("msg", "同步启动异常: " + e.getMessage());
         }
         return result;
     }

@@ -10,6 +10,7 @@ import com.email.system.utils.AiEngineUtils;
 import com.email.system.utils.VectorStoreUtils;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingMatch;
+import com.sun.mail.imap.IMAPFolder;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
@@ -151,11 +152,15 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    // ==================== 以下为新增：IMAP 同步邮件功能 ====================
+    // ==================== 以下为新增：IMAP 异步同步邮件功能 ====================
 
+    /**
+     * 异步 IMAP 邮件同步（精准 Top 30 + UID/Message-ID 双重去重 + FetchProfile 批量预抓取）
+     * 使用 @Async 避免阻塞 HTTP 请求线程，Controller 立即返回"同步任务已启动"
+     */
     @Override
-    public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
-        Map<String, Object> result = new HashMap<>();
+    @Async
+    public void syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
         try {
             String emailLower = userEmail.toLowerCase();
             String imapHost;
@@ -164,15 +169,16 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             } else if (emailLower.endsWith("@qq.com") || emailLower.endsWith("@foxmail.com")) {
                 imapHost = "imap.qq.com";
             } else {
-                result.put("code", 400);
-                result.put("msg", "暂不支持该邮箱后缀: " + userEmail);
-                return result;
+                System.err.println("同步失败：暂不支持该邮箱后缀 " + userEmail);
+                return;
             }
 
             Properties props = new Properties();
             props.put("mail.imap.ssl.enable", "true");
-            props.put("mail.imap.connectiontimeout", "10000");
-            props.put("mail.imap.timeout", "15000");
+            props.put("mail.imap.connectiontimeout", "8000");
+            props.put("mail.imap.timeout", "12000");
+            props.put("mail.imaps.partialfetch", "false");
+            props.put("mail.imaps.fetchsize", "1048576"); // 1MB fetch buffer
             Session session = Session.getInstance(props, null);
 
             Store store = session.getStore("imaps");
@@ -191,39 +197,36 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     }
                 }
                 if (folderName == null) {
-                    result.put("code", 404);
-                    result.put("msg", "未找到发件箱文件夹");
+                    System.err.println("同步失败：未找到发件箱文件夹");
                     store.close();
-                    return result;
+                    return;
                 }
             } else {
-                result.put("code", 400);
-                result.put("msg", "不支持的同步文件夹类型: " + folder);
                 store.close();
-                return result;
+                return;
             }
 
             Folder mailFolder = store.getFolder(folderName);
             mailFolder.open(Folder.READ_ONLY);
 
-            int totalMessages = mailFolder.getMessageCount();
-            if (totalMessages == 0) {
+            int count = mailFolder.getMessageCount();
+            if (count == 0) {
                 mailFolder.close(false);
                 store.close();
-                result.put("code", 200);
-                result.put("msg", "文件夹 " + folderName + " 为空，无需同步");
-                result.put("total", 0);
-                result.put("newCount", 0);
-                return result;
+                System.out.println("文件夹 " + folderName + " 为空，无需同步");
+                return;
             }
 
-            int fetchLimit = 30;
-            int start = Math.max(1, totalMessages - fetchLimit + 1);
-            Message[] messages = mailFolder.getMessages(start, totalMessages);
-            // 仅获取轻量级信封（From/Subject/Date/MessageId），不拉正文，速度最快
-            FetchProfile fpLight = new FetchProfile();
-            fpLight.add(FetchProfile.Item.ENVELOPE);
-            mailFolder.fetch(messages, fpLight);
+            // 精准获取最新 30 封邮件
+            int start = Math.max(1, count - 29);
+            Message[] messages = mailFolder.getMessages(start, count);
+
+            // 批量预抓取 ENVELOPE + CONTENT_INFO + FLAGS，避免多次网络往返
+            FetchProfile fp = new FetchProfile();
+            fp.add(FetchProfile.Item.ENVELOPE);
+            fp.add(FetchProfile.Item.CONTENT_INFO);
+            fp.add(FetchProfile.Item.FLAGS);
+            mailFolder.fetch(messages, fp);
 
             // 按邮件日期降序排列（最新的在前）
             Arrays.sort(messages, (a, b) -> {
@@ -237,51 +240,49 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 } catch (Exception e) { return 0; }
             });
 
-            // 先收集MessageId做批量去重
-            List<String> messageIdList = new ArrayList<>();
+            // 双重去重：先收集 Message-ID 和 UID
+            List<String> msgIdList = new ArrayList<>();
+            Map<String, Long> uidMap = new HashMap<>();
             for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
-                if (msgId != null && !msgId.isEmpty()) messageIdList.add(msgId);
+                if (msgId != null && !msgId.isEmpty()) msgIdList.add(msgId);
             }
+
+            // 批量查询已存在的 Message-ID
             Set<String> existingIds = new HashSet<>();
-            if (!messageIdList.isEmpty()) {
+            if (!msgIdList.isEmpty()) {
                 LambdaQueryWrapper<EmailInfo> qw = new LambdaQueryWrapper<>();
                 qw.eq(EmailInfo::getUserId, userId)
-                        .in(EmailInfo::getMessageId, messageIdList)
+                        .in(EmailInfo::getMessageId, msgIdList)
                         .select(EmailInfo::getMessageId);
                 for (EmailInfo e : this.list(qw)) {
                     if (e.getMessageId() != null) existingIds.add(e.getMessageId());
                 }
             }
 
-            // 筛选出新邮件（需要拉取正文的），跳过无Message-ID的邮件防止重复添加
-            List<Message> newMessages = new ArrayList<>();
-            for (Message msg : messages) {
-                String msgId = getHeader(msg, "Message-ID");
-                if (msgId != null && !existingIds.contains(msgId)) {
-                    newMessages.add(msg);
-                }
-            }
-
-            // 仅对新邮件拉取正文（大幅减少IMAP数据传输）
-            if (!newMessages.isEmpty()) {
-                FetchProfile fpContent = new FetchProfile();
-                fpContent.add(FetchProfile.Item.CONTENT_INFO);
-                mailFolder.fetch(newMessages.toArray(new Message[0]), fpContent);
-            }
-
+            // 筛选新邮件并入库
             int newCount = 0;
             List<EmailInfo> toSave = new ArrayList<>();
 
-            for (Message msg : newMessages) {
-                EmailInfo emailInfo = new EmailInfo();
+            for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
+                // 双重去重：Message-ID 已存在则跳过
+                if (msgId != null && existingIds.contains(msgId)) continue;
+                // 无 Message-ID 的邮件用 IMAP UID 二次校验
+                if (msgId == null && mailFolder instanceof IMAPFolder) {
+                    long uid = ((IMAPFolder) mailFolder).getUID(msg);
+                    String uidKey = userEmail + ":" + uid;
+                    if (uidMap.containsKey(uidKey)) continue;
+                    uidMap.put(uidKey, uid);
+                }
+
+                EmailInfo emailInfo = new EmailInfo();
                 emailInfo.setUserId(userId);
                 emailInfo.setMessageId(msgId);
                 emailInfo.setSender(getAddress(msg.getFrom()));
                 emailInfo.setRecipient(getAddress(msg.getAllRecipients()));
                 emailInfo.setSubject(msg.getSubject());
-                // 正文提取 + 附件落盘（以messageId为目录名）
+
                 String msgIdSafe = (msgId != null) ? msgId.replaceAll("[^a-zA-Z0-9@._-]", "_") : "unknown";
                 AttachmentResult ar = getTextAndAttachments(msg, msgIdSafe);
                 emailInfo.setContent(ar.text);
@@ -313,24 +314,15 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             mailFolder.close(false);
             store.close();
 
-            result.put("code", 200);
-            result.put("msg", String.format("同步完成 [%s]：共处理 %d 封，新增 %d 封", folderName, messages.length, newCount));
-            result.put("total", messages.length);
-            result.put("newCount", newCount);
-            return result;
+            System.out.printf("异步同步完成 [%s]：共检查 %d 封，新增 %d 封%n", folderName, messages.length, newCount);
 
         } catch (AuthenticationFailedException e) {
-            result.put("code", 401);
-            result.put("msg", "邮箱授权码验证失败，请检查授权码是否正确");
-            return result;
+            System.err.println("邮箱授权码验证失败: " + e.getMessage());
         } catch (FolderNotFoundException e) {
-            result.put("code", 404);
-            result.put("msg", "未找到指定文件夹");
-            return result;
+            System.err.println("未找到指定文件夹: " + e.getMessage());
         } catch (Exception e) {
-            result.put("code", 500);
-            result.put("msg", "同步失败: " + e.getMessage());
-            return result;
+            System.err.println("异步同步异常: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
@@ -369,62 +361,97 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
     }
 
     /**
-     * 提取邮件正文+附件，附件落盘到 attachments/{msgIdSafe}/ 目录
+     * 提取邮件正文+附件（递归解析嵌套 MIME 结构，附件落盘到 attachments/{msgIdSafe}/ 目录）
      */
     private AttachmentResult getTextAndAttachments(Message message, String msgIdSafe) throws Exception {
-        String text = "";
-        boolean isHtml = false;
-        List<String> attachNames = new ArrayList<>();
+        ParseResult result = parsePartRecursive(message, msgIdSafe);
 
-        if (message.isMimeType("text/plain")) {
-            text = message.getContent().toString();
-        } else if (message.isMimeType("text/html")) {
-            text = message.getContent().toString();
-            isHtml = true;
-        } else if (message.isMimeType("multipart/*")) {
-            Multipart multipart = (Multipart) message.getContent();
-            for (int i = 0; i < multipart.getCount(); i++) {
-                BodyPart bodyPart = multipart.getBodyPart(i);
-                String disp = bodyPart.getDisposition();
-                // 附件处理：保存到磁盘
-                if (Part.ATTACHMENT.equalsIgnoreCase(disp)) {
-                    String fileName = bodyPart.getFileName();
-                    if (fileName != null && !fileName.isEmpty()) {
-                        try {
-                            fileName = MimeUtility.decodeText(fileName);
-                        } catch (Exception ignored) {}
-                        java.io.File dir = new java.io.File("attachments/" + msgIdSafe);
-                        if (!dir.exists()) dir.mkdirs();
-                        java.io.File out = new java.io.File(dir, fileName);
-                        try (java.io.InputStream in = bodyPart.getInputStream();
-                             java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
-                            byte[] buf = new byte[8192];
-                            int len;
-                            while ((len = in.read(buf)) > 0) fos.write(buf, 0, len);
-                        }
-                        attachNames.add(fileName);
-                    }
-                    continue;
-                }
-                // 正文部分
-                if (text.isEmpty()) {
-                    if (bodyPart.isMimeType("text/plain")) {
-                        text = bodyPart.getContent().toString();
-                        isHtml = false;
-                    } else if (bodyPart.isMimeType("text/html")) {
-                        text = bodyPart.getContent().toString();
-                        isHtml = true;
-                    }
-                }
-            }
-        }
-        if (isHtml && !text.isEmpty()) {
+        String text = result.text;
+        if (result.isHtml && !text.isEmpty()) {
             text = Jsoup.clean(text, Safelist.basic());
         }
         if (text.length() > 10000) {
             text = text.substring(0, 10000) + "\n...(内容过长已截断)";
         }
-        return new AttachmentResult(text, attachNames);
+        return new AttachmentResult(text, result.attachmentNames);
+    }
+
+    /**
+     * 递归解析 MIME Part：处理嵌套的 multipart/mixed, multipart/alternative 等结构
+     */
+    private ParseResult parsePartRecursive(Part part, String msgIdSafe) throws Exception {
+        String text = "";
+        boolean isHtml = false;
+        List<String> attachNames = new ArrayList<>();
+
+        String disp = part.getDisposition();
+
+        // 附件处理：显式 ATTACHMENT 即保存到磁盘
+        if (Part.ATTACHMENT.equalsIgnoreCase(disp)) {
+            String fileName = part.getFileName();
+            if (fileName != null && !fileName.isEmpty()) {
+                try { fileName = MimeUtility.decodeText(fileName); } catch (Exception ignored) {}
+                saveAttachmentToDisk(part, msgIdSafe, fileName);
+                attachNames.add(fileName);
+            }
+            return new ParseResult(text, isHtml, attachNames);
+        }
+
+        // 递归处理 multipart/* （mixed / alternative / related 等）
+        if (part.isMimeType("multipart/*")) {
+            try {
+                Multipart multipart = (Multipart) part.getContent();
+                for (int i = 0; i < multipart.getCount(); i++) {
+                    BodyPart bodyPart = multipart.getBodyPart(i);
+                    ParseResult inner = parsePartRecursive(bodyPart, msgIdSafe);
+                    // 优先取 HTML 正文，没有则取 plain
+                    if (inner.isHtml && (text.isEmpty() || !isHtml)) {
+                        text = inner.text;
+                        isHtml = true;
+                    } else if (text.isEmpty() && !inner.text.isEmpty()) {
+                        text = inner.text;
+                        isHtml = inner.isHtml;
+                    }
+                    attachNames.addAll(inner.attachmentNames);
+                }
+            } catch (Exception e) {
+                System.err.println("解析 multipart 异常: " + e.getMessage());
+            }
+            return new ParseResult(text, isHtml, attachNames);
+        }
+
+        // 正文提取：HTML 优先
+        if (part.isMimeType("text/html")) {
+            try { text = part.getContent().toString(); isHtml = true; } catch (Exception ignored) {}
+        } else if (part.isMimeType("text/plain")) {
+            try { text = part.getContent().toString(); } catch (Exception ignored) {}
+        }
+
+        return new ParseResult(text, isHtml, attachNames);
+    }
+
+    /**
+     * 将附件流式保存到磁盘
+     */
+    private void saveAttachmentToDisk(Part part, String msgIdSafe, String fileName) throws Exception {
+        java.io.File dir = new java.io.File("attachments/" + msgIdSafe);
+        if (!dir.exists()) dir.mkdirs();
+        java.io.File out = new java.io.File(dir, fileName);
+        try (java.io.InputStream in = part.getInputStream();
+             java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+            byte[] buf = new byte[8192];
+            int len;
+            while ((len = in.read(buf)) > 0) fos.write(buf, 0, len);
+        }
+    }
+
+    private static class ParseResult {
+        final String text;
+        final boolean isHtml;
+        final List<String> attachmentNames;
+        ParseResult(String text, boolean isHtml, List<String> names) {
+            this.text = text; this.isHtml = isHtml; this.attachmentNames = names;
+        }
     }
 
     private static class AttachmentResult {

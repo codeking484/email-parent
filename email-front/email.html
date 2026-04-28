@@ -1135,25 +1135,33 @@
                 }
             };
 
-            // 后台自动同步：不阻塞UI，同步完成后自动刷新列表
-            const autoSync = async (folder) => {
+            // 后台自动同步：异步非阻塞，Controller立即返回，延迟刷新列表
+            const autoSync = (folder) => {
                 syncLoading.value = true;
-                try {
-                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`);
-                    if (res.data.code === 200) {
-                        syncResult.value = res.data.newCount > 0 ? `${res.data.newCount} 封新邮件` : '最新';
-                        // 有新邮件时刷新列表
-                        if (res.data.newCount > 0) {
-                            const listRes = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
-                            emailList.value = listRes.data.data;
-                            loadStats();
+                syncResult.value = '';
+                axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`)
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            syncResult.value = '同步中...';
+                            // 后台异步执行，延迟 3 秒后刷新列表获取新邮件
+                            setTimeout(async () => {
+                                try {
+                                    const listRes = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
+                                    emailList.value = listRes.data.data;
+                                    loadStats();
+                                    syncResult.value = '最新';
+                                } catch (e) { syncResult.value = '刷新失败'; }
+                                syncLoading.value = false;
+                            }, 3000);
+                        } else {
+                            syncResult.value = '同步失败';
+                            syncLoading.value = false;
                         }
-                    }
-                } catch (e) {
-                    syncResult.value = '同步失败';
-                } finally {
-                    syncLoading.value = false;
-                }
+                    })
+                    .catch(e => {
+                        syncResult.value = '同步失败';
+                        syncLoading.value = false;
+                    });
             };
 
             const goProfile = () => {
