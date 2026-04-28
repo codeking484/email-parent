@@ -10,7 +10,6 @@ import com.email.system.utils.AiEngineUtils;
 import com.email.system.utils.VectorStoreUtils;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingMatch;
-import com.sun.mail.imap.IMAPFolder;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
@@ -152,18 +151,19 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    // ==================== 以下为新增：IMAP 覆盖式同步邮件功能 ====================
+    // ==================== IMAP 覆盖式同步邮件功能 ====================
 
     /**
-     * 覆盖式 IMAP 邮件同步（每次清空非星标邮件 → 拉取最新30封 → 去重后全量入库）
-     * 避免 ID 断层：先删后插，同批次 ID 连续
+     * 覆盖式 IMAP 邮件同步：拉取最新30封 → 不清洗不过滤 → 覆盖入库
      */
     @Override
     public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
         Map<String, Object> result = new HashMap<>();
+        Store store = null;
+        Folder mailFolder = null;
         try {
-            String emailLower = userEmail.toLowerCase();
             String imapHost;
+            String emailLower = userEmail.toLowerCase();
             if (emailLower.endsWith("@163.com") || emailLower.endsWith("@126.com")) {
                 imapHost = "imap.163.com";
             } else if (emailLower.endsWith("@qq.com") || emailLower.endsWith("@foxmail.com")) {
@@ -178,31 +178,27 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             props.put("mail.imap.ssl.enable", "true");
             props.put("mail.imap.connectiontimeout", "8000");
             props.put("mail.imap.timeout", "12000");
-            props.put("mail.imaps.partialfetch", "false");
-            props.put("mail.imaps.fetchsize", "1048576");
             Session session = Session.getInstance(props, null);
 
-            Store store = session.getStore("imaps");
+            store = session.getStore("imaps");
             store.connect(imapHost, 993, userEmail, emailAuthCode);
 
             String folderName;
             if ("inbox".equals(folder)) {
                 folderName = "INBOX";
             } else if ("sent".equals(folder)) {
-                folderName = null;
+                String sentFolder = null;
                 for (String tryName : new String[]{"Sent Messages", "已发送", "Sent", "INBOX.Sent", "Sent Items"}) {
-                    Folder tryFolder = store.getFolder(tryName);
-                    if (tryFolder.exists()) {
-                        folderName = tryName;
-                        break;
-                    }
+                    Folder f = store.getFolder(tryName);
+                    if (f.exists()) { sentFolder = tryName; break; }
                 }
-                if (folderName == null) {
+                if (sentFolder == null) {
                     result.put("code", 404);
                     result.put("msg", "未找到发件箱文件夹");
                     store.close();
                     return result;
                 }
+                folderName = sentFolder;
             } else {
                 result.put("code", 400);
                 result.put("msg", "不支持的同步文件夹类型: " + folder);
@@ -210,106 +206,96 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 return result;
             }
 
-            Folder mailFolder = store.getFolder(folderName);
+            mailFolder = store.getFolder(folderName);
             mailFolder.open(Folder.READ_ONLY);
 
             int count = mailFolder.getMessageCount();
             if (count == 0) {
-                mailFolder.close(false);
-                store.close();
                 result.put("code", 200);
-                result.put("msg", "文件夹 " + folderName + " 为空，无需同步");
+                result.put("msg", "文件夹为空");
                 result.put("total", 0);
                 result.put("newCount", 0);
                 return result;
             }
 
-            // 取最新 30 封
+            // 最新 30 封，不做任何筛选
             int fetchLimit = 30;
             int start = Math.max(1, count - fetchLimit + 1);
             Message[] messages = mailFolder.getMessages(start, count);
 
-            // 批量预抓取 ENVELOPE + CONTENT_INFO + FLAGS，单次网络往返
+            // 单次批量预抓取元数据
             FetchProfile fp = new FetchProfile();
             fp.add(FetchProfile.Item.ENVELOPE);
-            fp.add(FetchProfile.Item.CONTENT_INFO);
             fp.add(FetchProfile.Item.FLAGS);
             mailFolder.fetch(messages, fp);
 
-            // 先收集所有 Message-ID 用于去重
-            Set<String> seenMsgIds = new HashSet<>();
-            List<EmailInfo> toSave = new ArrayList<>();
             int type = "inbox".equals(folder) ? 0 : 1;
+            List<EmailInfo> toSave = new ArrayList<>();
 
             for (Message msg : messages) {
-                // Message-ID 去重：同一批次中已处理过的跳过
-                String msgId = getHeader(msg, "Message-ID");
-                if (msgId != null && !msgId.isEmpty()) {
-                    if (seenMsgIds.contains(msgId)) continue;
-                    seenMsgIds.add(msgId);
+                try {
+                    EmailInfo emailInfo = new EmailInfo();
+                    emailInfo.setUserId(userId);
+                    emailInfo.setMessageId(getHeader(msg, "Message-ID"));
+                    emailInfo.setSender(getAddress(msg.getFrom()));
+                    emailInfo.setRecipient(getAddress(msg.getAllRecipients()));
+                    emailInfo.setSubject(msg.getSubject());
+                    emailInfo.setContent(getSimpleContent(msg));
+                    emailInfo.setSendTime(getMailDate(msg));
+                    emailInfo.setType(type);
+                    emailInfo.setStatus(0);
+                    emailInfo.setIsStar(0);
+                    emailInfo.setIsDelete(0);
+                    toSave.add(emailInfo);
+                } catch (Exception ignored) {
+                    // 单封解析异常跳过，继续处理其余邮件
                 }
-
-                EmailInfo emailInfo = new EmailInfo();
-                emailInfo.setUserId(userId);
-                emailInfo.setMessageId(msgId);
-                emailInfo.setSender(getAddress(msg.getFrom()));
-                emailInfo.setRecipient(getAddress(msg.getAllRecipients()));
-                emailInfo.setSubject(msg.getSubject());
-
-                String msgIdSafe = (msgId != null) ? msgId.replaceAll("[^a-zA-Z0-9@._-]", "_") : "unknown_" + System.nanoTime();
-                AttachmentResult ar = getTextAndAttachments(msg, msgIdSafe);
-                emailInfo.setContent(ar.text);
-                if (ar.attachmentNames != null && !ar.attachmentNames.isEmpty()) {
-                    emailInfo.setReplyContent(String.join("||", ar.attachmentNames));
-                }
-
-                java.util.Date mailDate = msg.getSentDate();
-                if (mailDate != null) {
-                    emailInfo.setSendTime(LocalDateTime.ofInstant(
-                            mailDate.toInstant(), ZoneId.systemDefault()));
-                } else {
-                    emailInfo.setSendTime(LocalDateTime.now());
-                }
-
-                emailInfo.setType(type);
-                emailInfo.setStatus(0);
-                emailInfo.setIsStar(0);
-                emailInfo.setIsDelete(0);
-                toSave.add(emailInfo);
             }
 
-            mailFolder.close(false);
-            store.close();
-
-            // 覆盖式入库：先删老数据（保留星标），再批量插入新数据
+            // 覆盖式入库：删老数据（保留星标）→ 批量插入
+            LambdaQueryWrapper<EmailInfo> delWrapper = new LambdaQueryWrapper<>();
+            delWrapper.eq(EmailInfo::getUserId, userId)
+                       .eq(EmailInfo::getType, type)
+                       .ne(EmailInfo::getIsStar, 1);
+            this.remove(delWrapper);
             if (!toSave.isEmpty()) {
-                LambdaQueryWrapper<EmailInfo> delWrapper = new LambdaQueryWrapper<>();
-                delWrapper.eq(EmailInfo::getUserId, userId)
-                           .eq(EmailInfo::getType, type)
-                           .ne(EmailInfo::getIsStar, 1);  // 保留星标邮件
-                this.remove(delWrapper);
                 this.saveBatch(toSave);
             }
 
             result.put("code", 200);
-            result.put("msg", String.format("同步完成 [%s]：拉取 %d 封，入库 %d 封", folderName, messages.length, toSave.size()));
+            result.put("msg", String.format("同步完成 [%s]：入库 %d 封", folderName, toSave.size()));
             result.put("total", messages.length);
             result.put("newCount", toSave.size());
             return result;
 
         } catch (AuthenticationFailedException e) {
             result.put("code", 401);
-            result.put("msg", "邮箱授权码验证失败，请检查授权码是否正确");
-            return result;
-        } catch (FolderNotFoundException e) {
-            result.put("code", 404);
-            result.put("msg", "未找到指定文件夹");
+            result.put("msg", "邮箱授权码验证失败");
             return result;
         } catch (Exception e) {
             result.put("code", 500);
             result.put("msg", "同步异常: " + e.getMessage());
             return result;
+        } finally {
+            try { if (mailFolder != null) mailFolder.close(false); } catch (Exception ignored) {}
+            try { if (store != null) store.close(); } catch (Exception ignored) {}
         }
+    }
+
+    private String getSimpleContent(Message msg) {
+        try {
+            return getText(msg);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private LocalDateTime getMailDate(Message msg) {
+        try {
+            java.util.Date d = msg.getSentDate();
+            if (d != null) return LocalDateTime.ofInstant(d.toInstant(), ZoneId.systemDefault());
+        } catch (Exception ignored) {}
+        return LocalDateTime.now();
     }
 
     /**
@@ -344,6 +330,30 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             return (email != null) ? email : addr.toString();
         }
         return addr.toString();
+    }
+
+    /**
+     * 轻量提取邮件正文（不处理附件，同步专用）
+     */
+    private String getText(Part part) throws Exception {
+        if (part.isMimeType("text/plain")) {
+            String text = part.getContent().toString();
+            return text.length() > 5000 ? text.substring(0, 5000) + "..." : text;
+        }
+        if (part.isMimeType("text/html")) {
+            String text = Jsoup.clean(part.getContent().toString(), Safelist.basic());
+            return text.length() > 5000 ? text.substring(0, 5000) + "..." : text;
+        }
+        if (part.isMimeType("multipart/*")) {
+            try {
+                Multipart multipart = (Multipart) part.getContent();
+                for (int i = 0; i < multipart.getCount(); i++) {
+                    String text = getText(multipart.getBodyPart(i));
+                    if (!text.isEmpty()) return text;
+                }
+            } catch (Exception ignored) {}
+        }
+        return "";
     }
 
     /**
