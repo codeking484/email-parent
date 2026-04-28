@@ -51,17 +51,48 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
         String sender = (mail.getSender() != null) ? mail.getSender() : "未知发件人";
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
-        String content = (mail.getContent() != null) ? mail.getContent().trim() : "无正文内容";
-        if (content.length() > 1000) content = content.substring(0, 1000);
+        String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ").trim() : "无正文内容";
 
-        String prompt = "你是企业行政助理，请拟稿回复邮件。发件人:" + sender
-                + " | 主题:" + subject + " | 正文:" + content
-                + " 规则:1.查询类全量列出用顿号连接 2.通知类确认收到 3.邀约类感谢参加 4.日常类专业回复。"
-                + "以'您好：'开头,'期待您的回复！管理员'结尾。";
+        // RAG 向量检索：召回 Top-3 相关 CSV 知识库内容
+        String ragContext = "";
+        try {
+            String query = content.length() > 500 ? content.substring(0, 500) : content;
+            List<EmbeddingMatch<TextSegment>> matches = vectorStoreUtils.searchSimilar(query, 3);
+            if (matches != null && !matches.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (EmbeddingMatch<TextSegment> m : matches) {
+                    sb.append(m.embedded().text()).append("\n");
+                }
+                ragContext = sb.toString();
+            }
+        } catch (Exception e) {
+            System.err.println("RAG检索异常: " + e.getMessage());
+        }
+
+        // 构建 Prompt（含 CSV 知识库参考）
+        StringBuilder promptBuilder = new StringBuilder();
+        promptBuilder.append("你是企业行政助理，请拟稿回复邮件。\n");
+        promptBuilder.append("发件人:").append(sender).append("\n");
+        promptBuilder.append("主题:").append(subject).append("\n");
+        promptBuilder.append("正文:").append(content.length() > 800 ? content.substring(0, 800) : content).append("\n");
+        if (!ragContext.isEmpty()) {
+            promptBuilder.append("【请严格参考以下知识库内容回复，禁止编造】:\n").append(ragContext);
+        }
+        promptBuilder.append("规则:1.商品查询类-全量列出知识库中所有匹配选项用顿号连接,用中文名不用代码 ");
+        promptBuilder.append("2.通知类-确认收到 3.邀约类-感谢并参加 4.日常类-专业回复。");
+        promptBuilder.append("以'您好：'开头,'期待您的回复！管理员'结尾。");
+
+        String prompt = promptBuilder.toString();
+        System.out.println("===== AI Prompt (RAG增强) =====");
+        System.out.println(prompt);
 
         try {
             String aiResult = aiEngineUtils.callAi(prompt);
-            if (aiResult != null && !aiResult.isEmpty()) return aiResult;
+            if (aiResult != null) {
+                aiResult = aiResult.trim();
+                if (!aiResult.isEmpty()) return aiResult;
+            }
+            System.err.println("AI返回空内容，降级处理");
         } catch (Exception e) {
             System.err.println("AI生成异常: " + e.getMessage());
         }

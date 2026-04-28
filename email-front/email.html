@@ -1210,9 +1210,15 @@
             const fetchAiReply = async (mail) => {
                 const loading = ElLoading.service({ text: 'AI 正在极速阅读上下文并拟稿...' });
                 try {
-                    const res = await axios.get(`http://localhost:8081/api/email/info/ai-reply/${mail.id}`);
-                    mailForm.value = { recipient: mail.sender, subject: "RE: " + mail.subject, content: res.data.data };
-                    writeVisible.value = true;
+                    const res = await axios.get(`http://localhost:8081/api/email/info/ai-reply/${mail.id}`, { timeout: 60000 });
+                    if (res.data.code === 200 && res.data.data) {
+                        mailForm.value = { recipient: mail.sender, subject: "RE: " + mail.subject, content: res.data.data };
+                        writeVisible.value = true;
+                    } else {
+                        ElMessage.error(res.data.msg || 'AI拟稿失败，请重试');
+                    }
+                } catch (e) {
+                    ElMessage.error('AI接口超时或异常，请稍后重试');
                 } finally { loading.close(); }
             };
 
