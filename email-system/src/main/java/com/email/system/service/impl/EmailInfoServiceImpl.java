@@ -152,15 +152,15 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    // ==================== 以下为新增：IMAP 异步同步邮件功能 ====================
+    // ==================== 以下为新增：IMAP 同步邮件功能 ====================
 
     /**
-     * 异步 IMAP 邮件同步（精准 Top 30 + UID/Message-ID 双重去重 + FetchProfile 批量预抓取）
-     * 使用 @Async 避免阻塞 HTTP 请求线程，Controller 立即返回"同步任务已启动"
+     * IMAP 邮件同步（精准 Top 100 + Message-ID/UID 双重去重 + 两阶段 FetchProfile 极速预抓取）
+     * 同步阻塞返回结果供前端按钮展示同步进度
      */
     @Override
-    @Async
-    public void syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
+    public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
+        Map<String, Object> result = new HashMap<>();
         try {
             String emailLower = userEmail.toLowerCase();
             String imapHost;
@@ -169,8 +169,9 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             } else if (emailLower.endsWith("@qq.com") || emailLower.endsWith("@foxmail.com")) {
                 imapHost = "imap.qq.com";
             } else {
-                System.err.println("同步失败：暂不支持该邮箱后缀 " + userEmail);
-                return;
+                result.put("code", 400);
+                result.put("msg", "暂不支持该邮箱后缀: " + userEmail);
+                return result;
             }
 
             Properties props = new Properties();
@@ -178,7 +179,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             props.put("mail.imap.connectiontimeout", "8000");
             props.put("mail.imap.timeout", "12000");
             props.put("mail.imaps.partialfetch", "false");
-            props.put("mail.imaps.fetchsize", "1048576"); // 1MB fetch buffer
+            props.put("mail.imaps.fetchsize", "1048576");
             Session session = Session.getInstance(props, null);
 
             Store store = session.getStore("imaps");
@@ -197,13 +198,16 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     }
                 }
                 if (folderName == null) {
-                    System.err.println("同步失败：未找到发件箱文件夹");
+                    result.put("code", 404);
+                    result.put("msg", "未找到发件箱文件夹");
                     store.close();
-                    return;
+                    return result;
                 }
             } else {
+                result.put("code", 400);
+                result.put("msg", "不支持的同步文件夹类型: " + folder);
                 store.close();
-                return;
+                return result;
             }
 
             Folder mailFolder = store.getFolder(folderName);
@@ -213,20 +217,23 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             if (count == 0) {
                 mailFolder.close(false);
                 store.close();
-                System.out.println("文件夹 " + folderName + " 为空，无需同步");
-                return;
+                result.put("code", 200);
+                result.put("msg", "文件夹 " + folderName + " 为空，无需同步");
+                result.put("total", 0);
+                result.put("newCount", 0);
+                return result;
             }
 
-            // 精准获取最新 30 封邮件
-            int start = Math.max(1, count - 29);
+            // 精准获取最新 100 封邮件
+            int fetchLimit = 100;
+            int start = Math.max(1, count - fetchLimit + 1);
             Message[] messages = mailFolder.getMessages(start, count);
 
-            // 批量预抓取 ENVELOPE + CONTENT_INFO + FLAGS，避免多次网络往返
-            FetchProfile fp = new FetchProfile();
-            fp.add(FetchProfile.Item.ENVELOPE);
-            fp.add(FetchProfile.Item.CONTENT_INFO);
-            fp.add(FetchProfile.Item.FLAGS);
-            mailFolder.fetch(messages, fp);
+            // 第一阶段：轻量预抓取 ENVELOPE + FLAGS（不拉正文，速度最快）
+            FetchProfile fpLight = new FetchProfile();
+            fpLight.add(FetchProfile.Item.ENVELOPE);
+            fpLight.add(FetchProfile.Item.FLAGS);
+            mailFolder.fetch(messages, fpLight);
 
             // 按邮件日期降序排列（最新的在前）
             Arrays.sort(messages, (a, b) -> {
@@ -240,9 +247,8 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 } catch (Exception e) { return 0; }
             });
 
-            // 双重去重：先收集 Message-ID 和 UID
+            // 收集 Message-ID 做批量去重
             List<String> msgIdList = new ArrayList<>();
-            Map<String, Long> uidMap = new HashMap<>();
             for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
                 if (msgId != null && !msgId.isEmpty()) msgIdList.add(msgId);
@@ -260,25 +266,38 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 }
             }
 
-            // 筛选新邮件并入库
-            int newCount = 0;
-            List<EmailInfo> toSave = new ArrayList<>();
-
+            // 筛选新邮件（仅对新邮件拉取正文，极大节省带宽）
+            List<Message> newMessages = new ArrayList<>();
+            Map<String, Boolean> uidCheckMap = new HashMap<>();
             for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
-                // 双重去重：Message-ID 已存在则跳过
                 if (msgId != null && existingIds.contains(msgId)) continue;
-                // 无 Message-ID 的邮件用 IMAP UID 二次校验
                 if (msgId == null && mailFolder instanceof IMAPFolder) {
                     long uid = ((IMAPFolder) mailFolder).getUID(msg);
                     String uidKey = userEmail + ":" + uid;
-                    if (uidMap.containsKey(uidKey)) continue;
-                    uidMap.put(uidKey, uid);
+                    if (uidCheckMap.containsKey(uidKey)) continue;
+                    uidCheckMap.put(uidKey, true);
                 }
+                newMessages.add(msg);
+            }
 
+            // 第二阶段：仅对新邮件拉取正文 CONTENT_INFO
+            if (!newMessages.isEmpty()) {
+                FetchProfile fpContent = new FetchProfile();
+                fpContent.add(FetchProfile.Item.CONTENT_INFO);
+                mailFolder.fetch(newMessages.toArray(new Message[0]), fpContent);
+            }
+
+            // 入库新邮件
+            int newCount = 0;
+            List<EmailInfo> toSave = new ArrayList<>();
+
+            for (Message msg : newMessages) {
                 EmailInfo emailInfo = new EmailInfo();
+                String msgId = getHeader(msg, "Message-ID");
                 emailInfo.setUserId(userId);
                 emailInfo.setMessageId(msgId);
+                // 发件人/收件人：使用 MimeUtility.decodeText 解码中文名
                 emailInfo.setSender(getAddress(msg.getFrom()));
                 emailInfo.setRecipient(getAddress(msg.getAllRecipients()));
                 emailInfo.setSubject(msg.getSubject());
@@ -290,12 +309,13 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     emailInfo.setReplyContent(String.join("||", ar.attachmentNames));
                 }
 
-                java.util.Date mailDate = "inbox".equals(folder) ? msg.getReceivedDate() : msg.getSentDate();
-                if (mailDate == null) mailDate = msg.getSentDate();
-                if (mailDate == null) mailDate = msg.getReceivedDate();
+                // 统一使用 getSentDate() 作为邮件时间
+                java.util.Date mailDate = msg.getSentDate();
                 if (mailDate != null) {
                     emailInfo.setSendTime(LocalDateTime.ofInstant(
                             mailDate.toInstant(), ZoneId.systemDefault()));
+                } else {
+                    emailInfo.setSendTime(LocalDateTime.now());
                 }
 
                 emailInfo.setType("inbox".equals(folder) ? 0 : 1);
@@ -314,15 +334,24 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             mailFolder.close(false);
             store.close();
 
-            System.out.printf("异步同步完成 [%s]：共检查 %d 封，新增 %d 封%n", folderName, messages.length, newCount);
+            result.put("code", 200);
+            result.put("msg", String.format("同步完成 [%s]：共检查 %d 封，新增 %d 封", folderName, messages.length, newCount));
+            result.put("total", messages.length);
+            result.put("newCount", newCount);
+            return result;
 
         } catch (AuthenticationFailedException e) {
-            System.err.println("邮箱授权码验证失败: " + e.getMessage());
+            result.put("code", 401);
+            result.put("msg", "邮箱授权码验证失败，请检查授权码是否正确");
+            return result;
         } catch (FolderNotFoundException e) {
-            System.err.println("未找到指定文件夹: " + e.getMessage());
+            result.put("code", 404);
+            result.put("msg", "未找到指定文件夹");
+            return result;
         } catch (Exception e) {
-            System.err.println("异步同步异常: " + e.getMessage());
-            e.printStackTrace();
+            result.put("code", 500);
+            result.put("msg", "同步异常: " + e.getMessage());
+            return result;
         }
     }
 
@@ -386,13 +415,16 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
         String disp = part.getDisposition();
 
-        // 附件处理：显式 ATTACHMENT 即保存到磁盘
-        if (Part.ATTACHMENT.equalsIgnoreCase(disp)) {
+        // 附件 / 内联资源处理：保存到磁盘并记录文件名
+        if (Part.ATTACHMENT.equalsIgnoreCase(disp) || Part.INLINE.equalsIgnoreCase(disp)) {
             String fileName = part.getFileName();
             if (fileName != null && !fileName.isEmpty()) {
                 try { fileName = MimeUtility.decodeText(fileName); } catch (Exception ignored) {}
                 saveAttachmentToDisk(part, msgIdSafe, fileName);
-                attachNames.add(fileName);
+                // 仅 ATTACHMENT 加入列表（INLINE 通常是内嵌图片，不展示在附件列表）
+                if (Part.ATTACHMENT.equalsIgnoreCase(disp)) {
+                    attachNames.add(fileName);
+                }
             }
             return new ParseResult(text, isHtml, attachNames);
         }
@@ -434,7 +466,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
      * 将附件流式保存到磁盘
      */
     private void saveAttachmentToDisk(Part part, String msgIdSafe, String fileName) throws Exception {
-        java.io.File dir = new java.io.File("attachments/" + msgIdSafe);
+        java.io.File dir = new java.io.File("uploads/emails/" + msgIdSafe);
         if (!dir.exists()) dir.mkdirs();
         java.io.File out = new java.io.File(dir, fileName);
         try (java.io.InputStream in = part.getInputStream();

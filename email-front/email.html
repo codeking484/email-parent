@@ -492,14 +492,13 @@
             </div>
 
             <div v-if="viewMode === 'mail'" class="table-wrap">
-                <!-- 同步状态指示（自动同步） -->
+                <!-- 同步按钮区域（手动触发 + 状态展示） -->
                 <div class="sync-bar" v-if="activeMenu === 'inbox' || activeMenu === 'sent'">
-                    <span v-if="syncLoading" style="font-size: 12px; color: #6366f1;">
-                        <el-icon class="is-loading"><loading /></el-icon> 正在同步最新邮件...
-                    </span>
-                    <span v-else style="font-size: 12px; color: #94a3b8;">
-                        <el-icon><circle-check /></el-icon> 已自动同步 {{ syncResult || '' }}
-                    </span>
+                    <el-button type="success" icon="refresh" :loading="syncLoading" @click="manualSync">
+                        {{ syncLoading ? '同步中...' : '同步邮件' }}
+                    </el-button>
+                    <span style="font-size: 12px; color: #94a3b8;">拉取邮箱最新100封邮件（增量去重）</span>
+                    <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
                 </div>
                 <!-- ====== 邮件表格 ====== -->
                 <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="tableRowClass">
@@ -1135,33 +1134,42 @@
                 }
             };
 
-            // 后台自动同步：异步非阻塞，Controller立即返回，延迟刷新列表
-            const autoSync = (folder) => {
+            // 后台自动同步：进入页面时静默同步，不阻塞UI
+            const autoSync = async (folder) => {
+                try {
+                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`);
+                    if (res.data.code === 200 && res.data.newCount > 0) {
+                        syncResult.value = `新增 ${res.data.newCount} 封`;
+                        const listRes = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
+                        emailList.value = listRes.data.data;
+                        loadStats();
+                    }
+                } catch (e) { /* 静默失败 */ }
+            };
+
+            // 手动同步按钮：带loading状态，展示完整结果
+            const manualSync = async () => {
                 syncLoading.value = true;
                 syncResult.value = '';
-                axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`)
-                    .then(res => {
-                        if (res.data.code === 200) {
-                            syncResult.value = '同步中...';
-                            // 后台异步执行，延迟 3 秒后刷新列表获取新邮件
-                            setTimeout(async () => {
-                                try {
-                                    const listRes = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
-                                    emailList.value = listRes.data.data;
-                                    loadStats();
-                                    syncResult.value = '最新';
-                                } catch (e) { syncResult.value = '刷新失败'; }
-                                syncLoading.value = false;
-                            }, 3000);
-                        } else {
-                            syncResult.value = '同步失败';
-                            syncLoading.value = false;
-                        }
-                    })
-                    .catch(e => {
+                try {
+                    const folder = activeMenu.value;
+                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`);
+                    if (res.data.code === 200) {
+                        syncResult.value = res.data.newCount > 0 ? `新增 ${res.data.newCount} 封` : '已是最新';
+                        ElMessage.success(res.data.msg);
+                        const listRes = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
+                        emailList.value = listRes.data.data;
+                        loadStats();
+                    } else {
+                        ElMessage.error(res.data.msg || '同步失败');
                         syncResult.value = '同步失败';
-                        syncLoading.value = false;
-                    });
+                    }
+                } catch (e) {
+                    ElMessage.error('同步请求异常');
+                    syncResult.value = '网络异常';
+                } finally {
+                    syncLoading.value = false;
+                }
             };
 
             const goProfile = () => {
@@ -1330,7 +1338,7 @@
                 todoList, currentTime, currentDateStr, currentDay, clockProgress, greeting, contactVisible, contactForm,
                 detailVisible, currentMail, openDetail,
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
-                syncLoading, syncResult, autoSync,
+                syncLoading, syncResult, autoSync, manualSync,
                 contactEditVisible, contactEditForm, profileForm,
 
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,

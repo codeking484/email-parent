@@ -281,7 +281,7 @@ public class EmailInfoController {
     }
 
     /**
-     * IMAP 异步同步邮件（收件箱/发件箱），立即返回不阻塞
+     * IMAP 同步邮件（收件箱/发件箱），同步返回结果供前端展示
      */
     @PostMapping("/sync")
     public Map<String, Object> syncEmails(@RequestParam(defaultValue = "inbox") String folder,
@@ -295,13 +295,10 @@ public class EmailInfoController {
                 result.put("msg", "请先绑定邮箱和授权码");
                 return result;
             }
-            // 异步执行，不阻塞 HTTP 线程
-            emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
-            result.put("code", 200);
-            result.put("msg", "同步任务已启动，后台处理中");
+            result = emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
         } catch (Exception e) {
             result.put("code", 500);
-            result.put("msg", "同步启动异常: " + e.getMessage());
+            result.put("msg", "同步异常: " + e.getMessage());
         }
         return result;
     }
@@ -342,7 +339,7 @@ public class EmailInfoController {
             return;
         }
         String msgIdSafe = email.getMessageId().replaceAll("[^a-zA-Z0-9@._-]", "_");
-        java.io.File file = new java.io.File("attachments/" + msgIdSafe + "/" + fileName);
+        java.io.File file = new java.io.File("uploads/emails/" + msgIdSafe + "/" + fileName);
         if (!file.exists()) {
             response.sendError(404, "附件不存在");
             return;
