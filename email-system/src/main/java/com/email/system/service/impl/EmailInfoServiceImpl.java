@@ -53,39 +53,53 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
         String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ").trim() : "无正文内容";
 
-        // RAG 向量检索：Top-3 + 单条截断2000字符防prompt膨胀
-        String ragContext = "";
+        // RAG 向量检索：召回 Top-3 + 单条截断防prompt溢出
+        StringBuilder referenceContext = new StringBuilder();
         try {
             String query = content.length() > 400 ? content.substring(0, 400) : content;
             List<EmbeddingMatch<TextSegment>> matches = vectorStoreUtils.searchSimilar(query, 3);
             if (matches != null && !matches.isEmpty()) {
-                StringBuilder sb = new StringBuilder();
                 for (EmbeddingMatch<TextSegment> m : matches) {
                     String text = m.embedded().text();
                     if (text.length() > 2000) text = text.substring(0, 2000);
-                    sb.append(text).append("\n");
+                    referenceContext.append(text).append("\n");
                 }
-                ragContext = sb.toString();
             }
         } catch (Exception e) {
             System.err.println("RAG检索异常: " + e.getMessage());
         }
 
-        // 精简Prompt：保留全部业务规则 + 兜底机制
         String prompt = String.format(
-            "企业行政助理拟稿。\n发件:%s\n主题:%s\n正文:%s\n%s" +
-            "【铁律】\n" +
-            "1.查询类(颜色/面料/尺码等):知识库有则全量列出,用顿号连接成段,用中文名不用代码,禁止省略禁止换行列表\n" +
-            "2.通知类:确认收到并跟进\n3.邀约类:感谢并参加\n4.日常类:专业回复\n" +
-            "【兜底】若提问意图不明、知识库无匹配信息或超出知识库范围，严禁编造，直接回复:" +
-            "'您好：\\n\\n感谢您的来信！您的问题已收悉，我们会尽快核实相关信息并给您确切答复。如有其他问题，欢迎随时联系。\\n\\n期待您的回复！\\n管理员'\n" +
-            "【禁忌】禁说'好的/为您全量输出/根据检索'等AI用语\n" +
-            "【格式】您好：\\n(正文)\\n期待您的回复！\\n管理员",
-            sender, subject,
-            content.length() > 600 ? content.substring(0, 600) : content,
-            ragContext.isEmpty() ? "" : "【知识库(唯一依据禁编造)】:\n" + ragContext
+            "### Role\n你是一位极其严谨的专业企业行政助理与客户服务专家。\n\n" +
+            "### Context\n我们需要回复以下这封新收到的邮件。\n" +
+            "- 发件人: %s\n" +
+            "- 邮件主题: %s\n" +
+            "- 原始正文: %s\n\n" +
+            "### Knowledge Base (检索到的相关内部资料)\n" +
+            "【注意】：以下是系统提供的唯一事实依据。\n" +
+            "[%s]\n\n" +
+            "### 🔴 Rules (意图识别与最高执行铁律)\n" +
+            "在拟稿前，判断对方邮件的意图，并严格执行以下策略：\n" +
+            "1. 【业务与档案查询类】：对方询问商品档案信息（如颜色、面料、尺码等）。\n" +
+            "   - ⚠️ 反截断红线（生死指令）：当顾客询问有哪些选项时，不管知识库里有多少个，你必须将它们【一个不漏地全量输出】！绝不能使用等、以此类推进行省略。\n" +
+            "   - 💎 专业属性应用：现在的档案数据非常规范，包含标准的中文名称（如：藏青色、100%%纯棉）以及特性说明/参数。回复时，请【直接使用中文名称】，不要向外输出内部代码（如 BLK、COT）。若顾客询问特定需求（如透气、身高175穿什么），你必须聪明地结合档案中的特性说明和参数进行专业解答与推荐。\n" +
+            "   - 💡 强制排版策略：绝对禁止使用垂直的换行列表！列举大量选项（如颜色）时，必须把所有选项用【顿号（、）】连接起来，写成完整的一段话。\n" +
+            "2. 【接收通知类】：对方下发通知。\n" +
+            "   - 表达已收到并会跟进，严禁重复对方原文。\n" +
+            "3. 【邀约请求类】：对方发送会议邀约。\n" +
+            "   - 礼貌感谢，表达准时参加。\n" +
+            "4. 【日常交流类】：普通工作沟通。\n" +
+            "   - 给予专业友好的常规回复。\n\n" +
+            "### 🚫 绝对禁忌\n" +
+            "绝不能输出好的，为您全量输出、根据检索的商品档案等暴露你 AI 身份的后台废话。\n\n" +
+            "### 🟢 Output Format (强制输出格式)\n" +
+            "严格保留换行，严格按以下格式输出，不要加 Markdown 的 ``` 符号：\n\n" +
+            "您好：\n\n" +
+            "（此处输出你生成的回复正文。请务必用平铺的段落+顿号来展示所有选项，拒绝换行列表！）\n\n" +
+            "期待您的回复！\n" +
+            "管理员",
+            sender, subject, content, referenceContext.toString()
         );
-
         System.out.println("===== AI Prompt =====");
         System.out.println(prompt);
 
