@@ -6,6 +6,8 @@ import com.email.system.entity.EmailInfo;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
+import jakarta.mail.internet.MimeMessage;
+
 import java.util.Map;
 
 
@@ -22,6 +24,7 @@ public interface EmailInfoService extends IService<EmailInfo> {
     Page<EmailInfo> getEmailList(Integer pageNum, Integer pageSize);
     String generateSmartReply(EmailInfo mail);
     void sendEmailAsync(JavaMailSenderImpl sender, SimpleMailMessage message, String userEmail);
+    void sendMimeMessageAsync(JavaMailSenderImpl sender, MimeMessage message, String userEmail);
     /**
      * IMAP 同步邮件（收件箱/发件箱），同步阻塞等待完成
      * @param userId 用户ID

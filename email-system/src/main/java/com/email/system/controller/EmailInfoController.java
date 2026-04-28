@@ -9,8 +9,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -111,10 +115,15 @@ public class EmailInfoController {
     }
 
     /**
-     * 3. 发送功能 (163/QQ 强力兼容版 + 发送器缓存优化)
+     * 3. 发送功能 (163/QQ 强力兼容版 + 发送器缓存优化 + 附件支持)
      */
     @PostMapping("/send")
-    public Map<String, Object> sendRealEmail(@RequestBody EmailInfo emailInfo, @RequestParam String currentUsername) {
+    public Map<String, Object> sendRealEmail(
+            @RequestParam String recipient,
+            @RequestParam String subject,
+            @RequestParam String content,
+            @RequestParam String currentUsername,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files) {
         Map<String, Object> result = new HashMap<>();
         SysUser user = null;
         try {
@@ -125,7 +134,6 @@ public class EmailInfoController {
                 return result;
             }
 
-            // 优化：优先从缓存获取发送器，避免重复创建和 SSL 握手
             JavaMailSenderImpl customSender = senderCache.get(user.getEmail());
             if (customSender == null) {
                 String host = user.getEmail().toLowerCase().endsWith("@163.com") ? "smtp.163.com" : "smtp.qq.com";
@@ -135,45 +143,55 @@ public class EmailInfoController {
                 customSender.setUsername(user.getEmail());
                 customSender.setPassword(user.getEmailAuthCode());
                 customSender.setDefaultEncoding("UTF-8");
-
                 Properties props = customSender.getJavaMailProperties();
                 props.put("mail.smtp.auth", "true");
                 props.put("mail.smtp.ssl.enable", "true");
                 props.put("mail.smtp.socketFactory.port", "465");
                 props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
                 props.put("mail.smtp.ssl.protocols", "TLSv1.2");
-                // 优化：新增超时配置，防止连接挂死
                 props.put("mail.smtp.connectiontimeout", "5000");
                 props.put("mail.smtp.timeout", "10000");
                 props.put("mail.smtp.writetimeout", "10000");
-
                 senderCache.put(user.getEmail(), customSender);
             }
 
-            // 组装邮件
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(user.getEmail());
-            message.setTo(emailInfo.getRecipient());
-            message.setSubject(emailInfo.getSubject());
-            message.setText(emailInfo.getContent());
+            // 构建MIME邮件（支持附件）
+            MimeMessage mimeMessage = customSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+            helper.setFrom(user.getEmail());
+            helper.setTo(InternetAddress.parse(recipient));
+            helper.setSubject(subject);
+            helper.setText(content, false);
 
-            // 保存记录并绑定 user_id（先落库）
+            // 添加附件
+            if (files != null) {
+                for (MultipartFile file : files) {
+                    if (!file.isEmpty()) {
+                        helper.addAttachment(file.getOriginalFilename(), file);
+                    }
+                }
+            }
+
+            // 保存记录
+            EmailInfo emailInfo = new EmailInfo();
             emailInfo.setUserId(user.getId());
             emailInfo.setSender(user.getEmail());
+            emailInfo.setRecipient(recipient);
+            emailInfo.setSubject(subject);
+            emailInfo.setContent(content);
             emailInfo.setSendTime(LocalDateTime.now());
             emailInfo.setStatus(1);
             emailInfo.setType(1);
             emailInfo.setIsDelete(0);
             emailInfoService.save(emailInfo);
 
-            // 异步发送：不等待SMTP握手结束，直接返回
-            emailInfoService.sendEmailAsync(customSender, message, user.getEmail());
+            // 异步发送
+            emailInfoService.sendMimeMessageAsync(customSender, mimeMessage, user.getEmail());
 
             result.put("code", 200);
             result.put("msg", "发送成功");
         } catch (Exception e) {
             e.printStackTrace();
-            // 发送失败时清除缓存，下次重新创建
             if (user != null) senderCache.remove(user.getEmail());
             result.put("code", 500);
             result.put("msg", "发送失败: " + e.getMessage());

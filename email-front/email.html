@@ -294,6 +294,23 @@
         .sync-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 14px 18px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0; }
         .sync-bar .el-button { font-weight: 600; }
 
+        /* 邮件正文渲染样式（v-html，后端Jsoup已清洗） */
+        .mail-body {
+            font-size: 14px;
+            line-height: 1.8;
+            color: #334155;
+            word-break: break-word;
+        }
+        .mail-body p { margin: 0 0 10px 0; }
+        .mail-body a { color: #6366f1; }
+        .mail-body blockquote {
+            border-left: 3px solid #e2e8f0;
+            padding-left: 16px;
+            margin: 12px 0;
+            color: #64748b;
+        }
+        .mail-body b, .mail-body strong { color: #1e293b; }
+
         /* 按钮微调 */
         .el-button--primary { --el-button-bg-color: #6366f1; --el-button-border-color: #6366f1; }
         .el-button--primary:hover { --el-button-bg-color: #4f46e5; --el-button-border-color: #4f46e5; }
@@ -713,7 +730,21 @@
         <el-form label-position="top">
             <el-form-item label="收件人"><el-input v-model="mailForm.recipient" placeholder="example@mail.com" /></el-form-item>
             <el-form-item label="主题"><el-input v-model="mailForm.subject" /></el-form-item>
-            <el-form-item label="正文内容"><el-input v-model="mailForm.content" type="textarea" :rows="10" /></el-form-item>
+            <el-form-item label="正文内容"><el-input v-model="mailForm.content" type="textarea" :rows="8" /></el-form-item>
+            <el-form-item label="附件">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <el-upload
+                        ref="uploadRef"
+                        v-model:file-list="attachList"
+                        :auto-upload="false"
+                        multiple
+                        :limit="5"
+                        style="display:inline-block;">
+                        <el-button type="primary" plain icon="paperclip" size="small">选择文件</el-button>
+                    </el-upload>
+                    <span style="font-size:12px; color:#94a3b8;">最多5个附件，单个不超过10MB</span>
+                </div>
+            </el-form-item>
         </el-form>
         <template #footer>
             <div style="display: flex; gap: 15px;">
@@ -723,16 +754,14 @@
         </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="邮件详情" width="650px">
+    <el-dialog v-model="detailVisible" title="邮件详情" width="680px">
         <div v-if="currentMail" style="padding: 10px 0;">
-            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; color: #1e293b;">{{ currentMail.subject }}</h2>
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 1px solid #e2e8f0; margin-bottom: 15px; font-size: 13px; color: #64748b;">
+            <h2 style="margin-top: 0; margin-bottom: 12px; font-size: 20px; color: #1e293b;">{{ currentMail.subject }}</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; margin-bottom: 16px; font-size: 13px; color: #64748b;">
                 <div><strong style="color: #334155;">发件人：</strong> {{ currentMail.sender }}</div>
                 <div>{{ formatTime(currentMail.sendTime) }}</div>
             </div>
-            <div style="font-size: 14px; line-height: 1.6; color: #334155; white-space: pre-wrap; word-break: break-all;">
-                {{ currentMail.content || '（暂无正文内容）' }}
-            </div>
+            <div class="mail-body" v-html="currentMail.content || '<p style=\'color:#94a3b8\'>（暂无正文内容）</p>'"></div>
         </div>
         <template #footer>
             <el-button @click="detailVisible = false">关 闭</el-button>
@@ -1061,23 +1090,42 @@
                 } finally { loading.close(); }
             };
 
-            const openWrite = (to = '') => { mailForm.value = { id: null, recipient: to, subject: '', content: '' }; writeVisible.value = true; };
+            const attachList = ref([]);
+            const uploadRef = ref(null);
+            const openWrite = (to = '') => {
+                mailForm.value = { id: null, recipient: to, subject: '', content: '' };
+                attachList.value = [];
+                writeVisible.value = true;
+            };
 
             const sendMail = async () => {
                 if (mailForm.value.id) {
-                    // 从草稿编辑后直接发送
+                    // 从草稿编辑后直接发送（草稿暂不支持附件重发）
                     const res = await axios.post(`http://localhost:8081/api/email/info/send-draft/${mailForm.value.id}?currentUsername=${currentAdmin.value}`);
                     if (res.data.code === 200) {
                         ElMessage.success('草稿已发送');
                         writeVisible.value = false;
+                        attachList.value = [];
                         if (activeMenu.value === 'draft') goMail('draft');
                         loadStats();
                     } else {
                         ElMessage.error(res.data.msg);
                     }
                 } else {
-                    await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, mailForm.value);
-                    ElMessage.success('已发送'); writeVisible.value = false;
+                    // 使用 FormData 支持附件上传
+                    const fd = new FormData();
+                    fd.append('recipient', mailForm.value.recipient);
+                    fd.append('subject', mailForm.value.subject);
+                    fd.append('content', mailForm.value.content);
+                    attachList.value.forEach(f => {
+                        if (f.raw) fd.append('files', f.raw);
+                    });
+                    await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, fd, {
+                        headers: { 'Content-Type': 'multipart/form-data' }
+                    });
+                    ElMessage.success('已发送');
+                    writeVisible.value = false;
+                    attachList.value = [];
                 }
             };
 
@@ -1182,7 +1230,7 @@
             });
 
             return {
-                viewMode, activeMenu, currentPageTitle, emailList, contactList, stats, writeVisible, mailForm, pwdForm, currentAdmin,
+                viewMode, activeMenu, currentPageTitle, emailList, contactList, stats, writeVisible, mailForm, attachList, uploadRef, pwdForm, currentAdmin,
                 todoList, currentTime, currentDateStr, currentDay, clockProgress, greeting, contactVisible, contactForm,
                 detailVisible, currentMail, openDetail,
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,

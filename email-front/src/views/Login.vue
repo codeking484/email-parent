@@ -1,17 +1,27 @@
 <template>
   <div class="login-page">
+    <!-- 动态粒子背景 -->
+    <div class="particles">
+      <div v-for="i in 20" :key="i" class="particle" :style="particleStyle(i)"></div>
+    </div>
     <div class="glow-orb orb-primary"></div>
     <div class="glow-orb orb-secondary"></div>
+    <div class="glow-orb orb-tertiary"></div>
 
-    <el-card class="login-card glass-panel" shadow="never">
+    <div class="login-card glass-panel">
+      <!-- 顶部装饰线 -->
+      <div class="card-accent"></div>
+
       <div class="login-title">
-        <h2 class="brand">
-          <el-icon style="margin-right: 10px; font-size: 28px; color: #fff;">
-            <Promotion />
-          </el-icon>
-          Smart<span>Mail</span>
-        </h2>
-        <p class="subtitle">{{ isLoginMode ? 'GLM-4.6 智能语义中枢登录' : '注册新的管理员节点' }}</p>
+        <div class="brand-icon">
+          <el-icon size="24"><Promotion /></el-icon>
+        </div>
+        <h2 class="brand">Smart<span>Mail</span></h2>
+        <p class="subtitle">{{ isLoginMode ? 'AI 智能邮件中枢 · 身份验证' : '注册新的管理员节点' }}</p>
+        <div class="mode-indicator">
+          <span :class="['mode-dot', isLoginMode ? 'active' : '']"></span>
+          <span class="mode-label">{{ isLoginMode ? '安全登录' : '账号注册' }}</span>
+        </div>
       </div>
 
       <el-form
@@ -24,18 +34,18 @@
         <el-form-item prop="username">
           <el-input
               v-model="form.username"
-              placeholder="请输入管理员账号"
+              placeholder="管理员账号"
               size="large"
               class="dark-input"
               :prefix-icon="User"
           />
         </el-form-item>
 
-        <el-form-item prop="password" style="margin-top: 20px;">
+        <el-form-item prop="password" style="margin-top: 16px;">
           <el-input
               v-model="form.password"
               type="password"
-              placeholder="请输入访问秘钥"
+              placeholder="访问秘钥"
               size="large"
               show-password
               class="dark-input"
@@ -44,11 +54,11 @@
           />
         </el-form-item>
 
-        <el-form-item v-if="!isLoginMode" prop="confirmPassword" style="margin-top: 20px;">
+        <el-form-item v-if="!isLoginMode" prop="confirmPassword" style="margin-top: 16px;">
           <el-input
               v-model="form.confirmPassword"
               type="password"
-              placeholder="请再次确认秘钥"
+              placeholder="再次确认秘钥"
               size="large"
               show-password
               class="dark-input"
@@ -56,7 +66,7 @@
           />
         </el-form-item>
 
-        <el-form-item style="margin-top: 35px;">
+        <el-form-item style="margin-top: 28px;">
           <el-button
               type="primary"
               size="large"
@@ -64,13 +74,15 @@
               @click="isLoginMode ? handleLogin() : handleRegister()"
               :loading="loading"
           >
-            {{ loading ? '通信建立中...' : (isLoginMode ? '授权登入系统' : '注册新节点') }}
+            <span v-if="!loading">{{ isLoginMode ? '授 权 登 入' : '注 册 新 节 点' }}</span>
+            <span v-else>验 证 中...</span>
           </el-button>
         </el-form-item>
 
         <div class="toggle-mode">
+          <span class="toggle-hint">{{ isLoginMode ? '还没有账号？' : '已有账号？' }}</span>
           <el-button type="primary" link @click="toggleMode">
-            {{ isLoginMode ? '没有权限？申请注册新节点' : '已有权限？返回安全登录' }}
+            {{ isLoginMode ? '申请注册' : '返回登录' }}
           </el-button>
         </div>
       </el-form>
@@ -84,7 +96,7 @@
           class="alert-box-dark"
           show-icon
       />
-    </el-card>
+    </div>
   </div>
 </template>
 
@@ -131,6 +143,17 @@ const showAlert = ref(false)
 const alertMsg = ref('')
 const alertType = ref('success')
 const loginFormRef = ref(null)
+
+// 粒子背景随机样式
+const particleStyle = (i) => ({
+  left: `${(i * 37 + 13) % 100}%`,
+  top: `${(i * 23 + 7) % 100}%`,
+  animationDelay: `${(i * 0.7) % 8}s`,
+  animationDuration: `${6 + (i % 5) * 2}s`,
+  width: `${2 + (i % 3)}px`,
+  height: `${2 + (i % 3)}px`,
+  opacity: 0.15 + (i % 5) * 0.08
+})
 
 onMounted(() => {
   localStorage.removeItem('isLogin')
@@ -230,14 +253,11 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-/* 核心修改点：加入 position: fixed 和 z-index 强行霸占全屏，干掉白边！ */
 .login-page {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background-color: #0f172a;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  background: radial-gradient(ellipse at 30% 20%, #1a1f3a 0%, #0f172a 60%, #020617 100%);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -247,73 +267,214 @@ const handleRegister = async () => {
   z-index: 9999;
 }
 
+/* 粒子动画 */
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.6);
+  animation: drift linear infinite;
+  pointer-events: none;
+}
+@keyframes drift {
+  0% { transform: translateY(0) scale(1); opacity: 0.3; }
+  50% { transform: translateY(-30px) scale(1.5); opacity: 0.6; }
+  100% { transform: translateY(-60px) scale(1); opacity: 0; }
+}
+
+/* 光晕球 */
 .glow-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px);
+  filter: blur(100px);
   z-index: 0;
-  animation: float 10s ease-in-out infinite alternate;
+  animation: float 12s ease-in-out infinite alternate;
 }
-.orb-primary { width: 400px; height: 400px; background: rgba(99, 102, 241, 0.25); top: -100px; left: -100px; }
-.orb-secondary { width: 300px; height: 300px; background: rgba(139, 92, 246, 0.2); bottom: -50px; right: -50px; animation-delay: -5s; }
-@keyframes float { 0% { transform: translate(0, 0); } 100% { transform: translate(50px, 50px); } }
+.orb-primary {
+  width: 450px; height: 450px;
+  background: rgba(99, 102, 241, 0.18);
+  top: -120px; left: -80px;
+}
+.orb-secondary {
+  width: 320px; height: 320px;
+  background: rgba(139, 92, 246, 0.14);
+  bottom: -80px; right: -60px;
+  animation-delay: -6s;
+}
+.orb-tertiary {
+  width: 200px; height: 200px;
+  background: rgba(52, 211, 153, 0.08);
+  top: 50%; left: 60%;
+  animation-delay: -3s;
+}
+@keyframes float {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(40px, 30px) scale(1.1); }
+}
 
+/* 毛玻璃卡片 */
 .glass-panel {
-  width: 450px;
-  padding: 30px 40px;
-  border-radius: 20px;
-  background: rgba(30, 41, 59, 0.6);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  width: 440px;
+  padding: 0;
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 30px 60px -15px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   z-index: 10;
+  overflow: hidden;
+  position: relative;
 }
 
-.login-title { text-align: center; margin-bottom: 35px; }
-.brand { margin: 0; font-size: 32px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; letter-spacing: 1px; }
-.brand span { color: #6366f1; }
-.subtitle { color: #94a3b8; font-size: 14px; margin-top: 10px; letter-spacing: 1px; }
+.card-accent {
+  height: 3px;
+  background: linear-gradient(90deg, #6366f1, #8b5cf6, #a78bfa, #6366f1);
+  background-size: 200% 100%;
+  animation: shimmer 3s ease infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.login-title {
+  text-align: center;
+  padding: 36px 40px 10px;
+}
+.brand-icon {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  margin-bottom: 16px;
+  box-shadow: 0 8px 25px rgba(99, 102, 241, 0.3);
+}
+.brand {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.5px;
+}
+.brand span {
+  background: linear-gradient(135deg, #818cf8, #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.subtitle {
+  color: #94a3b8;
+  font-size: 13px;
+  margin: 8px 0 0 0;
+  letter-spacing: 0.5px;
+}
+.mode-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+.mode-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #475569;
+  transition: all 0.4s ease;
+}
+.mode-dot.active {
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+}
+.mode-label {
+  font-size: 11px;
+  color: #64748b;
+  letter-spacing: 1px;
+}
+
+/* 表单 */
+.login-form {
+  padding: 24px 40px 32px;
+}
 
 :deep(.el-input__wrapper) {
-  background-color: #1e293b !important;
-  border: 1px solid #334155 !important;
+  background-color: rgba(30, 41, 59, 0.6) !important;
+  border: 1px solid rgba(148, 163, 184, 0.15) !important;
   box-shadow: none !important;
-  border-radius: 12px;
-  padding: 8px 15px;
-  transition: all 0.3s;
+  border-radius: 11px;
+  padding: 6px 14px;
+  transition: all 0.3s ease;
 }
-:deep(.el-input__wrapper.is-focus) { border-color: #6366f1 !important; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important; }
-:deep(.el-input__inner) { color: #f8fafc !important; }
-:deep(.el-input__inner::placeholder) { color: #64748b !important; }
+:deep(.el-input__wrapper:hover) {
+  border-color: rgba(148, 163, 184, 0.3) !important;
+}
+:deep(.el-input__wrapper.is-focus) {
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+  background-color: rgba(30, 41, 59, 0.8) !important;
+}
+:deep(.el-input__inner) {
+  color: #e2e8f0 !important;
+  font-size: 14px;
+}
+:deep(.el-input__inner::placeholder) {
+  color: #475569 !important;
+}
+:deep(.el-input__prefix) {
+  color: #64748b;
+}
 
 .login-btn-grad {
-  width: 100%; height: 50px; font-size: 16px; font-weight: 600; border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1, #4f46e5) !important; border: none !important;
-  box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.4); transition: transform 0.2s, box-shadow 0.2s !important; color: #fff !important;
+  width: 100%;
+  height: 50px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  border: none !important;
+  box-shadow: 0 8px 20px -5px rgba(99, 102, 241, 0.4);
+  transition: all 0.3s ease !important;
+  color: #fff !important;
 }
 .login-btn-grad:hover {
-  transform: translateY(-2px); box-shadow: 0 15px 20px -3px rgba(99, 102, 241, 0.5);
-  background: linear-gradient(135deg, #7c7ff5, #6366f1) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -5px rgba(99, 102, 241, 0.5);
+  background: linear-gradient(135deg, #818cf8, #6366f1) !important;
 }
 
 .toggle-mode {
-  margin-top: 15px;
+  margin-top: 18px;
   text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.toggle-hint {
+  font-size: 13px;
+  color: #64748b;
 }
 :deep(.el-button--link) {
   color: #818cf8 !important;
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 13px;
 }
 :deep(.el-button--link:hover) {
   color: #a5b4fc !important;
 }
 
 .alert-box-dark {
-  margin-top: 20px;
-  background-color: rgba(15, 23, 42, 0.8) !important;
+  margin: 0 40px 28px;
+  background-color: rgba(15, 23, 42, 0.7) !important;
   border: 1px solid #334155;
   border-radius: 10px;
   color: #f8fafc;
 }
-:deep(.el-alert__title) { font-size: 14px; font-weight: 500; }
+:deep(.el-alert__title) {
+  font-size: 13px;
+  font-weight: 500;
+}
 </style>

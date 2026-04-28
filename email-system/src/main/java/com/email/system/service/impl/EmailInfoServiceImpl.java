@@ -139,6 +139,18 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
+    /**
+     * 异步发送MIME邮件（支持附件）
+     */
+    @Async
+    public void sendMimeMessageAsync(JavaMailSenderImpl sender, MimeMessage message, String userEmail) {
+        try {
+            sender.send(message);
+        } catch (Exception e) {
+            System.err.println("异步MIME发送失败 [" + userEmail + "]: " + e.getMessage());
+        }
+    }
+
     // ==================== 以下为新增：IMAP 同步邮件功能 ====================
 
     @Override
@@ -216,46 +228,68 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             int fetchLimit = 30;
             int start = Math.max(1, totalMessages - fetchLimit + 1);
             Message[] messages = mailFolder.getMessages(start, totalMessages);
-            FetchProfile fp = new FetchProfile();
-            fp.add(FetchProfile.Item.ENVELOPE);
-            fp.add(FetchProfile.Item.CONTENT_INFO);
-            mailFolder.fetch(messages, fp);
+            // 仅获取轻量级信封（From/Subject/Date/MessageId），不拉正文，速度最快
+            FetchProfile fpLight = new FetchProfile();
+            fpLight.add(FetchProfile.Item.ENVELOPE);
+            mailFolder.fetch(messages, fpLight);
 
-            int newCount = 0;
-            List<EmailInfo> toSave = new ArrayList<>();
+            // 按邮件日期降序排列（最新的在前）
+            Arrays.sort(messages, (a, b) -> {
+                try {
+                    java.util.Date d1 = a.getSentDate();
+                    java.util.Date d2 = b.getSentDate();
+                    if (d1 == null && d2 == null) return 0;
+                    if (d1 == null) return 1;
+                    if (d2 == null) return -1;
+                    return d2.compareTo(d1);
+                } catch (Exception e) { return 0; }
+            });
 
-            Set<String> existingIds = new HashSet<>();
+            // 先收集MessageId做批量去重
             List<String> messageIdList = new ArrayList<>();
             for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
-                if (msgId != null && !msgId.isEmpty()) {
-                    messageIdList.add(msgId);
-                }
+                if (msgId != null && !msgId.isEmpty()) messageIdList.add(msgId);
             }
+            Set<String> existingIds = new HashSet<>();
             if (!messageIdList.isEmpty()) {
                 LambdaQueryWrapper<EmailInfo> qw = new LambdaQueryWrapper<>();
                 qw.eq(EmailInfo::getUserId, userId)
                         .in(EmailInfo::getMessageId, messageIdList)
                         .select(EmailInfo::getMessageId);
-                List<EmailInfo> existing = this.list(qw);
-                for (EmailInfo e : existing) {
+                for (EmailInfo e : this.list(qw)) {
                     if (e.getMessageId() != null) existingIds.add(e.getMessageId());
                 }
             }
 
+            // 筛选出新邮件（需要拉取正文的）
+            List<Message> newMessages = new ArrayList<>();
             for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
-                if (msgId != null && existingIds.contains(msgId)) continue;
+                if (msgId == null || !existingIds.contains(msgId)) {
+                    newMessages.add(msg);
+                }
+            }
 
+            // 仅对新邮件拉取正文（大幅减少IMAP数据传输）
+            if (!newMessages.isEmpty()) {
+                FetchProfile fpContent = new FetchProfile();
+                fpContent.add(FetchProfile.Item.CONTENT_INFO);
+                mailFolder.fetch(newMessages.toArray(new Message[0]), fpContent);
+            }
+
+            int newCount = 0;
+            List<EmailInfo> toSave = new ArrayList<>();
+
+            for (Message msg : newMessages) {
                 EmailInfo emailInfo = new EmailInfo();
                 emailInfo.setUserId(userId);
-                emailInfo.setMessageId(msgId);
+                emailInfo.setMessageId(getHeader(msg, "Message-ID"));
                 emailInfo.setSender(getAddress(msg.getFrom()));
                 emailInfo.setRecipient(getAddress(msg.getAllRecipients()));
                 emailInfo.setSubject(msg.getSubject());
                 emailInfo.setContent(getTextFromMessage(msg));
 
-                // 收件箱优先取服务器接收时间（真实收件时间），发件箱取发送时间
                 java.util.Date mailDate = "inbox".equals(folder) ? msg.getReceivedDate() : msg.getSentDate();
                 if (mailDate == null) mailDate = msg.getSentDate();
                 if (mailDate == null) mailDate = msg.getReceivedDate();
@@ -361,9 +395,9 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 }
             }
         }
-        // HTML清洗：剥离所有标签及不可见元素，仅保留纯净文本内容
+        // HTML清洗：保留安全的基础格式标签（b/i/p/br等），前端以v-html渲染还原邮件样式
         if (isHtml && !result.isEmpty()) {
-            result = Jsoup.clean(result, Safelist.none());
+            result = Jsoup.clean(result, Safelist.basic());
         }
         if (result.length() > 10000) {
             result = result.substring(0, 10000) + "\n...(内容过长已截断)";
