@@ -467,8 +467,9 @@
                         </h4>
                         <el-scrollbar style="flex: 1;">
                             <div v-for="(todo, index) in todoList" :key="index" class="todo-item">
-                                <el-checkbox v-model="todo.done" :true-label="1" :false-label="0" @change="toggleTodoStatus(todo)" size="large"></el-checkbox>
-                                <span :class="{'todo-text-done': todo.done === 1}" style="flex: 1; font-size: 14px;">{{ todo.text }}</span>
+                                <el-checkbox :model-value="todo.done === 1" @change="(val) => toggleTodoStatus(todo, val)" size="large"></el-checkbox>
+                                <span v-if="editingTodoId !== todo.id" :class="{'todo-text-done': todo.done === 1}" style="flex: 1; font-size: 14px; cursor: pointer;" @dblclick="startEditTodo(todo)">{{ todo.text }}</span>
+                                <el-input v-else v-model="editTodoText" size="small" style="flex: 1;" @keyup.enter="saveEditTodo(todo)" @blur="saveEditTodo(todo)" />
                                 <el-button icon="close" link @click="deleteTodo(todo.id, index)"></el-button>
                             </div>
                             <div v-if="todoList.length === 0" style="text-align:center; padding-top: 50px; color: #94a3b8;">
@@ -491,13 +492,14 @@
             </div>
 
             <div v-if="viewMode === 'mail'" class="table-wrap">
-                <!-- ====== 同步按钮区域（仅在收件箱和已发送页显示） ====== -->
+                <!-- 同步状态指示（自动同步） -->
                 <div class="sync-bar" v-if="activeMenu === 'inbox' || activeMenu === 'sent'">
-                    <el-button type="success" icon="refresh" :loading="syncLoading" @click="syncEmails">
-                        {{ syncLoading ? '正在同步...' : '同步邮件' }}
-                    </el-button>
-                    <span style="font-size: 12px; color: #94a3b8;">从您的授权邮箱拉取最新邮件（最多30封）</span>
-                    <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
+                    <span v-if="syncLoading" style="font-size: 12px; color: #6366f1;">
+                        <el-icon class="is-loading"><loading /></el-icon> 正在同步最新邮件...
+                    </span>
+                    <span v-else style="font-size: 12px; color: #94a3b8;">
+                        <el-icon><circle-check /></el-icon> 已自动同步 {{ syncResult || '' }}
+                    </span>
                 </div>
                 <!-- ====== 邮件表格 ====== -->
                 <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="tableRowClass">
@@ -639,7 +641,7 @@
                     <el-table-column label="操作" width="140" align="center">
                         <template #default="scope">
                             <div style="display: flex; gap: 8px; justify-content: center;">
-                                <el-button icon="check" size="small" @click="toggleTodoStatus(scope.row)">完成</el-button>
+                                <el-button icon="check" size="small" @click="toggleTodoStatus(scope.row, scope.row.done !== 1)">{{ scope.row.done === 1 ? '撤销' : '完成' }}</el-button>
                                 <el-button icon="delete" type="danger" plain size="small" @click="deleteTodo(scope.row.id, scope.$index)">删除</el-button>
                             </div>
                         </template>
@@ -960,11 +962,50 @@
                     }).catch(() => {});
             };
 
-            const toggleTodoStatus = async (todo) => {
+            const toggleTodoStatus = async (todo, checked) => {
+                const newDone = checked ? 1 : 0;
+                const oldDone = todo.done;
+                todo.done = newDone;
                 try {
-                    const res = await axios.post('http://localhost:8081/api/todo/updateStatus', { id: todo.id, done: todo.done });
-                    if(res.data.code !== 200) todo.done = todo.done === 1 ? 0 : 1;
-                } catch(e) { todo.done = todo.done === 1 ? 0 : 1; }
+                    const res = await axios.post('http://localhost:8081/api/todo/updateStatus', { id: todo.id, done: newDone });
+                    if (res.data.code !== 200) {
+                        todo.done = oldDone;
+                        ElMessage.error('更新失败');
+                    }
+                } catch(e) {
+                    todo.done = oldDone;
+                    ElMessage.error('网络异常');
+                }
+            };
+
+            const editingTodoId = ref(null);
+            const editTodoText = ref('');
+
+            const startEditTodo = (todo) => {
+                editingTodoId.value = todo.id;
+                editTodoText.value = todo.text;
+            };
+
+            const saveEditTodo = async (todo) => {
+                if (!editTodoText.value || editTodoText.value.trim() === '') {
+                    editingTodoId.value = null;
+                    return;
+                }
+                try {
+                    const res = await axios.post('http://localhost:8081/api/todo/updateStatus', {
+                        id: todo.id,
+                        text: editTodoText.value.trim(),
+                        updateTime: new Date().toISOString()
+                    });
+                    if (res.data.code === 200) {
+                        todo.text = editTodoText.value.trim();
+                    } else {
+                        ElMessage.error('修改失败');
+                    }
+                } catch (e) {
+                    ElMessage.error('网络异常');
+                }
+                editingTodoId.value = null;
             };
 
             const deleteTodo = async (id, index) => {
@@ -1088,6 +1129,31 @@
                 currentPageTitle.value = titles[folder] || '邮件列表';
                 const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
                 emailList.value = res.data.data;
+                // 收件箱/发件箱进入时自动后台同步
+                if (folder === 'inbox' || folder === 'sent') {
+                    autoSync(folder);
+                }
+            };
+
+            // 后台自动同步：不阻塞UI，同步完成后自动刷新列表
+            const autoSync = async (folder) => {
+                syncLoading.value = true;
+                try {
+                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`);
+                    if (res.data.code === 200) {
+                        syncResult.value = res.data.newCount > 0 ? `${res.data.newCount} 封新邮件` : '最新';
+                        // 有新邮件时刷新列表
+                        if (res.data.newCount > 0) {
+                            const listRes = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
+                            emailList.value = listRes.data.data;
+                            loadStats();
+                        }
+                    }
+                } catch (e) {
+                    syncResult.value = '同步失败';
+                } finally {
+                    syncLoading.value = false;
+                }
             };
 
             const goProfile = () => {
@@ -1160,9 +1226,7 @@
                     attachList.value.forEach(f => {
                         if (f.raw) fd.append('files', f.raw);
                     });
-                    const res = await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, fd, {
-                        headers: { 'Content-Type': 'multipart/form-data' }
-                    });
+                    const res = await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, fd);
                     if (res.data.code === 200) {
                         ElMessage.success('已发送');
                         writeVisible.value = false;
@@ -1225,29 +1289,7 @@
                 writeVisible.value = true;
             };
 
-            // ====== 新增：IMAP 同步邮件方法 ======
-            const syncEmails = async () => {
-                syncLoading.value = true;
-                syncResult.value = '';
-                try {
-                    const folder = activeMenu.value;
-                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`);
-                    if (res.data.code === 200) {
-                        syncResult.value = res.data.msg;
-                        ElMessage.success(res.data.msg);
-                        await goMail(activeMenu.value);
-                        loadStats();
-                    } else {
-                        ElMessage.error(res.data.msg);
-                        syncResult.value = '同步失败';
-                    }
-                } catch (e) {
-                    ElMessage.error('同步请求异常');
-                    syncResult.value = '网络异常';
-                } finally {
-                    syncLoading.value = false;
-                }
-            };
+            // 保留旧 syncEmails 供手动刷新调用（转为 autoSync）
 
             const formatTime = (t) => t ? t.replace('T', ' ').substring(5, 16) : '';
 
@@ -1280,7 +1322,7 @@
                 todoList, currentTime, currentDateStr, currentDay, clockProgress, greeting, contactVisible, contactForm,
                 detailVisible, currentMail, openDetail,
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
-                syncLoading, syncResult, syncEmails,
+                syncLoading, syncResult, autoSync,
                 contactEditVisible, contactEditForm, profileForm,
 
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
@@ -1288,6 +1330,7 @@
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
                 toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, cleanContent, tableRowClass,
                 manualReply, downloadAttachment, attachFiles, addTodo, deleteTodo, toggleTodoStatus,
+                editingTodoId, editTodoText, startEditTodo, saveEditTodo,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
                 saveDraft, sendDraft, deleteDraft, editDraft
             };
