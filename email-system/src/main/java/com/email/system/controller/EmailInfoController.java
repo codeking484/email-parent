@@ -153,10 +153,7 @@ public class EmailInfoController {
             message.setSubject(emailInfo.getSubject());
             message.setText(emailInfo.getContent());
 
-            // 发送
-            customSender.send(message);
-
-            // 保存记录并绑定 user_id
+            // 保存记录并绑定 user_id（先落库）
             emailInfo.setUserId(user.getId());
             emailInfo.setSender(user.getEmail());
             emailInfo.setSendTime(LocalDateTime.now());
@@ -164,6 +161,9 @@ public class EmailInfoController {
             emailInfo.setType(1);
             emailInfo.setIsDelete(0);
             emailInfoService.save(emailInfo);
+
+            // 异步发送：不等待SMTP握手结束，直接返回
+            emailInfoService.sendEmailAsync(customSender, message, user.getEmail());
 
             result.put("code", 200);
             result.put("msg", "发送成功");
@@ -254,11 +254,10 @@ public class EmailInfoController {
     }
 
     /**
-     * IMAP 同步邮件（收件箱/发件箱）
+     * IMAP 异步同步邮件（收件箱/发件箱），后台执行不阻塞前端
      */
     @PostMapping("/sync")
     public Map<String, Object> syncEmails(@RequestParam(defaultValue = "inbox") String folder,
-                                          @RequestParam(defaultValue = "100") Integer limit,
                                           @RequestParam String currentUsername) {
         Map<String, Object> result = new HashMap<>();
         try {
@@ -269,7 +268,9 @@ public class EmailInfoController {
                 result.put("msg", "请先绑定邮箱和授权码");
                 return result;
             }
-            return emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder, limit);
+            emailInfoService.syncEmailsAsync(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
+            result.put("code", 200);
+            result.put("msg", "后台正在同步中，请稍后刷新查看");
         } catch (Exception e) {
             result.put("code", 500);
             result.put("msg", "同步异常: " + e.getMessage());

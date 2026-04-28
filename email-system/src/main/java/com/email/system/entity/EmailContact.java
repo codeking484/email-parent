@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 public class EmailContact {
     @TableId(type = IdType.AUTO)
     private Long id;
+    private Long userId;
     private String name;
     private String email;
     private String phone;

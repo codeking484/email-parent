@@ -20,7 +20,6 @@
     <!-- 子模块声明 -->
     <modules>
         <module>email-system</module>
-        <module>email-system</module>
     </modules>
 
     <!-- SpringCloud依赖管理 -->

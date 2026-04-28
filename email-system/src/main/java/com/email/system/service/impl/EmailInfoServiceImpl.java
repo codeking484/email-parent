@@ -11,8 +11,14 @@ import com.email.system.utils.VectorStoreUtils;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingMatch;
 import jakarta.mail.*;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import org.jsoup.Jsoup;
+import org.jsoup.safety.Safelist;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -118,11 +124,25 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
+    // ==================== 异步发信 ====================
+
+    /**
+     * 异步发送邮件：将耗时的SMTP网络握手和发送放到后台线程池执行
+     */
+    @Async
+    public void sendEmailAsync(JavaMailSenderImpl sender, SimpleMailMessage message, String userEmail) {
+        try {
+            sender.send(message);
+        } catch (Exception e) {
+            System.err.println("异步发送失败 [" + userEmail + "]: " + e.getMessage());
+        }
+    }
+
     // ==================== 以下为新增：IMAP 同步邮件功能 ====================
 
+    @Async
     @Override
-    public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder, int limit) {
-        Map<String, Object> result = new HashMap<>();
+    public void syncEmailsAsync(Long userId, String userEmail, String emailAuthCode, String folder) {
         try {
             // 1. 根据邮箱后缀匹配 IMAP 服务器
             String emailLower = userEmail.toLowerCase();
@@ -132,9 +152,8 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             } else if (emailLower.endsWith("@qq.com") || emailLower.endsWith("@foxmail.com")) {
                 imapHost = "imap.qq.com";
             } else {
-                result.put("code", 400);
-                result.put("msg", "暂不支持该邮箱后缀的IMAP同步");
-                return result;
+                System.err.println("IMAP后台同步失败：暂不支持该邮箱后缀 " + userEmail);
+                return;
             }
 
             // 2. 创建 IMAP SSL 会话
@@ -162,33 +181,30 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     }
                 }
                 if (folderName == null) {
-                    result.put("code", 400);
-                    result.put("msg", "未找到发件箱文件夹，请检查邮箱是否已开启IMAP服务");
+                    System.err.println("IMAP后台同步失败：未找到发件箱文件夹");
                     store.close();
-                    return result;
+                    return;
                 }
             } else {
-                result.put("code", 400);
-                result.put("msg", "不支持的同步文件夹类型");
+                System.err.println("IMAP后台同步失败：不支持的同步文件夹类型 " + folder);
                 store.close();
-                return result;
+                return;
             }
 
             Folder mailFolder = store.getFolder(folderName);
             mailFolder.open(Folder.READ_ONLY);
 
-            // 5. 获取最新 limit 条邮件
+            // 5. 每次仅拉取最新 30 条邮件
             int totalMessages = mailFolder.getMessageCount();
             if (totalMessages == 0) {
-                result.put("code", 200);
-                result.put("msg", "该文件夹为空");
-                result.put("syncedCount", 0);
+                System.out.println("IMAP后台同步：文件夹 " + folderName + " 为空，无需同步");
                 mailFolder.close(false);
                 store.close();
-                return result;
+                return;
             }
 
-            int start = Math.max(1, totalMessages - limit + 1);
+            int fetchLimit = 30;
+            int start = Math.max(1, totalMessages - fetchLimit + 1);
             Message[] messages = mailFolder.getMessages(start, totalMessages);
             FetchProfile fp = new FetchProfile();
             fp.add(FetchProfile.Item.ENVELOPE);
@@ -256,23 +272,16 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             mailFolder.close(false);
             store.close();
 
-            result.put("code", 200);
-            result.put("msg", String.format("同步完成，共处理 %d 封，新增 %d 封", messages.length, newCount));
-            result.put("syncedCount", newCount);
-            result.put("totalFetched", messages.length);
+            System.out.println(String.format("IMAP后台同步完成 [%s]：共处理 %d 封，新增 %d 封", folderName, messages.length, newCount));
 
         } catch (AuthenticationFailedException e) {
-            result.put("code", 403);
-            result.put("msg", "邮箱授权码验证失败，请检查授权码是否正确或IMAP服务是否已开启");
+            System.err.println("IMAP后台同步失败：邮箱授权码验证失败 " + userEmail);
         } catch (FolderNotFoundException e) {
-            result.put("code", 404);
-            result.put("msg", "未找到指定文件夹，请确认邮箱已开启IMAP服务");
+            System.err.println("IMAP后台同步失败：未找到指定文件夹 " + userEmail);
         } catch (Exception e) {
+            System.err.println("IMAP后台同步失败: " + e.getMessage());
             e.printStackTrace();
-            result.put("code", 500);
-            result.put("msg", "同步失败: " + e.getMessage());
         }
-        return result;
     }
 
     /**
@@ -288,22 +297,29 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
     }
 
     /**
-     * 解析地址数组为字符串
+     * 解析地址数组，提取真实邮箱地址
      */
     private String getAddress(Address[] addresses) {
         if (addresses == null || addresses.length == 0) return "未知";
-        return addresses[0].toString();
+        Address addr = addresses[0];
+        if (addr instanceof InternetAddress) {
+            String email = ((InternetAddress) addr).getAddress();
+            return (email != null) ? email : addr.toString();
+        }
+        return addr.toString();
     }
 
     /**
-     * 提取邮件正文（支持纯文本和HTML）
+     * 提取邮件正文（支持纯文本和HTML，HTML内容使用Jsoup清洗为安全纯文本）
      */
     private String getTextFromMessage(Message message) throws Exception {
         String result = "";
+        boolean isHtml = false;
         if (message.isMimeType("text/plain")) {
             result = message.getContent().toString();
         } else if (message.isMimeType("text/html")) {
             result = message.getContent().toString();
+            isHtml = true;
         } else if (message.isMimeType("multipart/*")) {
             Multipart multipart = (Multipart) message.getContent();
             for (int i = 0; i < multipart.getCount(); i++) {
@@ -311,11 +327,17 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 if (Part.ATTACHMENT.equalsIgnoreCase(bodyPart.getDisposition())) continue;
                 if (bodyPart.isMimeType("text/plain")) {
                     result = bodyPart.getContent().toString();
+                    isHtml = false;
                     break;
                 } else if (bodyPart.isMimeType("text/html")) {
                     result = bodyPart.getContent().toString();
+                    isHtml = true;
                 }
             }
+        }
+        // HTML清洗：剥离脚本、样式、标签，仅保留安全的展示文本
+        if (isHtml && !result.isEmpty()) {
+            result = Jsoup.clean(result, Safelist.basic());
         }
         if (result.length() > 10000) {
             result = result.substring(0, 10000) + "\n...(内容过长已截断)";

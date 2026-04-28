@@ -3,6 +3,9 @@ package com.email.system.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.email.system.entity.EmailInfo;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+
 import java.util.Map;
 
 
@@ -18,13 +21,13 @@ public interface EmailInfoService extends IService<EmailInfo> {
      */
     Page<EmailInfo> getEmailList(Integer pageNum, Integer pageSize);
     String generateSmartReply(EmailInfo mail);
+    void sendEmailAsync(JavaMailSenderImpl sender, SimpleMailMessage message, String userEmail);
     /**
-     * IMAP 同步邮件（收件箱/发件箱）
+     * IMAP 异步同步邮件（收件箱/发件箱），后台执行不阻塞请求线程
      * @param userId 用户ID
      * @param userEmail 用户邮箱
      * @param emailAuthCode 授权码
      * @param folder inbox 或 sent
-     * @param limit 最大拉取条数
      */
-    Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder, int limit);
+    void syncEmailsAsync(Long userId, String userEmail, String emailAuthCode, String folder);
 }
