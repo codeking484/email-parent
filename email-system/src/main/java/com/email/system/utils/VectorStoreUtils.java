@@ -49,10 +49,11 @@ public class VectorStoreUtils implements InitializingBean {
     }
 
     /**
-     * 方法 2：根据新邮件，检索出最相似的历史回复
+     * 方法 2：根据新邮件，检索出最相似的历史回复（截断query加速embedding）
      */
     public List<EmbeddingMatch<TextSegment>> searchSimilar(String query, int maxResults) {
-        Embedding queryEmbedding = embeddingModel.embed(query).content();
+        String shortQuery = query.length() > 500 ? query.substring(0, 500) : query;
+        Embedding queryEmbedding = embeddingModel.embed(shortQuery).content();
         return embeddingStore.findRelevant(queryEmbedding, maxResults);
     }
 }

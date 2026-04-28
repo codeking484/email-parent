@@ -33,7 +33,7 @@ public class AiEngineUtils {
             // 1. 使用 Jackson 安全构建请求体，自动处理所有特殊字符转义
             ObjectNode rootNode = mapper.createObjectNode();
             rootNode.put("model", "glm-4-flash");
-            rootNode.put("max_tokens", 400);
+            rootNode.put("max_tokens", 300);
 
             ArrayNode messages = rootNode.putArray("messages");
             ObjectNode message = messages.addObject();

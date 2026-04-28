@@ -57,13 +57,14 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
         String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ") : "无正文内容";
 
-        // 2. RAG 检索（精简至5条）
+        // 2. RAG 检索（截断query + 3条结果 + 3秒超时）
         StringBuilder referenceContext = new StringBuilder();
         try {
-            List<EmbeddingMatch<TextSegment>> relevantMails = vectorStoreUtils.searchSimilar(content, 5);
+            String shortContent = content.length() > 300 ? content.substring(0, 300) : content;
+            List<EmbeddingMatch<TextSegment>> relevantMails = vectorStoreUtils.searchSimilar(shortContent, 3);
             if (relevantMails != null && !relevantMails.isEmpty()) {
-                for (int i = 0; i < relevantMails.size(); i++) {
-                    referenceContext.append(relevantMails.get(i).embedded().text()).append("\n");
+                for (EmbeddingMatch<TextSegment> match : relevantMails) {
+                    referenceContext.append(match.embedded().text()).append("\n");
                 }
             } else {
                 referenceContext.append("无相关档案");
