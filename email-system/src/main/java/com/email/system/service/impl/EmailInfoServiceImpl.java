@@ -152,11 +152,11 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    // ==================== 以下为新增：IMAP 同步邮件功能 ====================
+    // ==================== 以下为新增：IMAP 覆盖式同步邮件功能 ====================
 
     /**
-     * IMAP 邮件同步（精准 Top 100 + Message-ID/UID 双重去重 + 两阶段 FetchProfile 极速预抓取）
-     * 同步阻塞返回结果供前端按钮展示同步进度
+     * 覆盖式 IMAP 邮件同步（每次清空非星标邮件 → 拉取最新30封 → 去重后全量入库）
+     * 避免 ID 断层：先删后插，同批次 ID 连续
      */
     @Override
     public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
@@ -224,92 +224,45 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 return result;
             }
 
-            // 精准获取最新 100 封邮件
-            int fetchLimit = 100;
+            // 取最新 30 封
+            int fetchLimit = 30;
             int start = Math.max(1, count - fetchLimit + 1);
             Message[] messages = mailFolder.getMessages(start, count);
 
-            // 第一阶段：轻量预抓取 ENVELOPE + FLAGS（不拉正文，速度最快）
-            FetchProfile fpLight = new FetchProfile();
-            fpLight.add(FetchProfile.Item.ENVELOPE);
-            fpLight.add(FetchProfile.Item.FLAGS);
-            mailFolder.fetch(messages, fpLight);
+            // 批量预抓取 ENVELOPE + CONTENT_INFO + FLAGS，单次网络往返
+            FetchProfile fp = new FetchProfile();
+            fp.add(FetchProfile.Item.ENVELOPE);
+            fp.add(FetchProfile.Item.CONTENT_INFO);
+            fp.add(FetchProfile.Item.FLAGS);
+            mailFolder.fetch(messages, fp);
 
-            // 按邮件日期降序排列（最新的在前）
-            Arrays.sort(messages, (a, b) -> {
-                try {
-                    java.util.Date d1 = a.getSentDate();
-                    java.util.Date d2 = b.getSentDate();
-                    if (d1 == null && d2 == null) return 0;
-                    if (d1 == null) return 1;
-                    if (d2 == null) return -1;
-                    return d2.compareTo(d1);
-                } catch (Exception e) { return 0; }
-            });
-
-            // 收集 Message-ID 做批量去重
-            List<String> msgIdList = new ArrayList<>();
-            for (Message msg : messages) {
-                String msgId = getHeader(msg, "Message-ID");
-                if (msgId != null && !msgId.isEmpty()) msgIdList.add(msgId);
-            }
-
-            // 批量查询已存在的 Message-ID
-            Set<String> existingIds = new HashSet<>();
-            if (!msgIdList.isEmpty()) {
-                LambdaQueryWrapper<EmailInfo> qw = new LambdaQueryWrapper<>();
-                qw.eq(EmailInfo::getUserId, userId)
-                        .in(EmailInfo::getMessageId, msgIdList)
-                        .select(EmailInfo::getMessageId);
-                for (EmailInfo e : this.list(qw)) {
-                    if (e.getMessageId() != null) existingIds.add(e.getMessageId());
-                }
-            }
-
-            // 筛选新邮件（仅对新邮件拉取正文，极大节省带宽）
-            List<Message> newMessages = new ArrayList<>();
-            Map<String, Boolean> uidCheckMap = new HashMap<>();
-            for (Message msg : messages) {
-                String msgId = getHeader(msg, "Message-ID");
-                if (msgId != null && existingIds.contains(msgId)) continue;
-                if (msgId == null && mailFolder instanceof IMAPFolder) {
-                    long uid = ((IMAPFolder) mailFolder).getUID(msg);
-                    String uidKey = userEmail + ":" + uid;
-                    if (uidCheckMap.containsKey(uidKey)) continue;
-                    uidCheckMap.put(uidKey, true);
-                }
-                newMessages.add(msg);
-            }
-
-            // 第二阶段：仅对新邮件拉取正文 CONTENT_INFO
-            if (!newMessages.isEmpty()) {
-                FetchProfile fpContent = new FetchProfile();
-                fpContent.add(FetchProfile.Item.CONTENT_INFO);
-                mailFolder.fetch(newMessages.toArray(new Message[0]), fpContent);
-            }
-
-            // 入库新邮件
-            int newCount = 0;
+            // 先收集所有 Message-ID 用于去重
+            Set<String> seenMsgIds = new HashSet<>();
             List<EmailInfo> toSave = new ArrayList<>();
+            int type = "inbox".equals(folder) ? 0 : 1;
 
-            for (Message msg : newMessages) {
-                EmailInfo emailInfo = new EmailInfo();
+            for (Message msg : messages) {
+                // Message-ID 去重：同一批次中已处理过的跳过
                 String msgId = getHeader(msg, "Message-ID");
+                if (msgId != null && !msgId.isEmpty()) {
+                    if (seenMsgIds.contains(msgId)) continue;
+                    seenMsgIds.add(msgId);
+                }
+
+                EmailInfo emailInfo = new EmailInfo();
                 emailInfo.setUserId(userId);
                 emailInfo.setMessageId(msgId);
-                // 发件人/收件人：使用 MimeUtility.decodeText 解码中文名
                 emailInfo.setSender(getAddress(msg.getFrom()));
                 emailInfo.setRecipient(getAddress(msg.getAllRecipients()));
                 emailInfo.setSubject(msg.getSubject());
 
-                String msgIdSafe = (msgId != null) ? msgId.replaceAll("[^a-zA-Z0-9@._-]", "_") : "unknown";
+                String msgIdSafe = (msgId != null) ? msgId.replaceAll("[^a-zA-Z0-9@._-]", "_") : "unknown_" + System.nanoTime();
                 AttachmentResult ar = getTextAndAttachments(msg, msgIdSafe);
                 emailInfo.setContent(ar.text);
                 if (ar.attachmentNames != null && !ar.attachmentNames.isEmpty()) {
                     emailInfo.setReplyContent(String.join("||", ar.attachmentNames));
                 }
 
-                // 统一使用 getSentDate() 作为邮件时间
                 java.util.Date mailDate = msg.getSentDate();
                 if (mailDate != null) {
                     emailInfo.setSendTime(LocalDateTime.ofInstant(
@@ -318,26 +271,30 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     emailInfo.setSendTime(LocalDateTime.now());
                 }
 
-                emailInfo.setType("inbox".equals(folder) ? 0 : 1);
+                emailInfo.setType(type);
                 emailInfo.setStatus(0);
                 emailInfo.setIsStar(0);
                 emailInfo.setIsDelete(0);
-
                 toSave.add(emailInfo);
-                newCount++;
-            }
-
-            if (!toSave.isEmpty()) {
-                this.saveBatch(toSave);
             }
 
             mailFolder.close(false);
             store.close();
 
+            // 覆盖式入库：先删老数据（保留星标），再批量插入新数据
+            if (!toSave.isEmpty()) {
+                LambdaQueryWrapper<EmailInfo> delWrapper = new LambdaQueryWrapper<>();
+                delWrapper.eq(EmailInfo::getUserId, userId)
+                           .eq(EmailInfo::getType, type)
+                           .ne(EmailInfo::getIsStar, 1);  // 保留星标邮件
+                this.remove(delWrapper);
+                this.saveBatch(toSave);
+            }
+
             result.put("code", 200);
-            result.put("msg", String.format("同步完成 [%s]：共检查 %d 封，新增 %d 封", folderName, messages.length, newCount));
+            result.put("msg", String.format("同步完成 [%s]：拉取 %d 封，入库 %d 封", folderName, messages.length, toSave.size()));
             result.put("total", messages.length);
-            result.put("newCount", newCount);
+            result.put("newCount", toSave.size());
             return result;
 
         } catch (AuthenticationFailedException e) {

@@ -9,13 +9,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.activation.DataHandler;
+import jakarta.mail.Message;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.internet.MimeUtility;
+import jakarta.mail.util.ByteArrayDataSource;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -155,35 +161,61 @@ public class EmailInfoController {
                 senderCache.put(user.getEmail(), customSender);
             }
 
-            // 构建MIME邮件（multipart/mixed 模式，支持附件）
+            // 使用 Jakarta Mail 原生 API 构建 MIME 邮件（multipart/mixed 确保附件可靠投递）
             MimeMessage mimeMessage = customSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-            helper.setFrom(user.getEmail());
-            helper.setTo(InternetAddress.parse(recipient));
-            helper.setSubject(subject);
-            helper.setText(content, false);
+            mimeMessage.setFrom(new InternetAddress(user.getEmail()));
+            mimeMessage.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient));
+            mimeMessage.setSubject(subject, "UTF-8");
 
-            // 添加附件（确保 Content-Type 为 multipart/mixed）
+            MimeMultipart multipart = new MimeMultipart("mixed");
+
+            // 正文
+            MimeBodyPart textPart = new MimeBodyPart();
+            textPart.setText(content, "UTF-8");
+            multipart.addBodyPart(textPart);
+
+            // 生成唯一标识用于附件磁盘存储和下载
+            String msgId = "sent_" + System.currentTimeMillis() + "_" + user.getId();
+            String msgIdSafe = msgId.replaceAll("[^a-zA-Z0-9@._-]", "_");
+
+            // 附件列表（记录到数据库 + 落盘供下载）
+            List<String> attachNames = new ArrayList<>();
             if (files != null && !files.isEmpty()) {
+                java.io.File attachDir = new java.io.File("uploads/emails/" + msgIdSafe);
+                if (!attachDir.exists()) attachDir.mkdirs();
                 for (MultipartFile file : files) {
                     if (file != null && !file.isEmpty()) {
                         String fileName = file.getOriginalFilename();
                         if (fileName != null && !fileName.isEmpty()) {
-                            // 提取纯文件名（去掉浏览器可能带上的路径）
                             fileName = new java.io.File(fileName).getName();
-                            helper.addAttachment(fileName, file);
+                            // 落盘供系统内下载
+                            file.transferTo(new java.io.File(attachDir, fileName));
+                            // 添加到 MIME 邮件
+                            MimeBodyPart attachPart = new MimeBodyPart();
+                            attachPart.setDataHandler(new DataHandler(
+                                    new ByteArrayDataSource(file.getBytes(), file.getContentType())));
+                            attachPart.setFileName(MimeUtility.encodeText(fileName));
+                            multipart.addBodyPart(attachPart);
+                            attachNames.add(fileName);
                         }
                     }
                 }
             }
 
-            // 保存记录
+            mimeMessage.setContent(multipart);
+            mimeMessage.saveChanges();
+
+            // 保存记录（含附件元数据 + messageId 用于下载）
             EmailInfo emailInfo = new EmailInfo();
             emailInfo.setUserId(user.getId());
+            emailInfo.setMessageId(msgId);
             emailInfo.setSender(user.getEmail());
             emailInfo.setRecipient(recipient);
             emailInfo.setSubject(subject);
             emailInfo.setContent(content);
+            if (!attachNames.isEmpty()) {
+                emailInfo.setReplyContent(String.join("||", attachNames));
+            }
             emailInfo.setSendTime(LocalDateTime.now());
             emailInfo.setStatus(1);
             emailInfo.setType(1);
