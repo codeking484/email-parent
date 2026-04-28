@@ -10,81 +10,236 @@
     <script src="https://unpkg.com/@element-plus/icons-vue"></script>
 
     <style>
-        :root { --sm-side-bg: #121417; --sm-main-bg: #f8fafc; --sm-primary: #4f46e5; }
-        body { margin: 0; background: var(--sm-main-bg); font-family: 'Inter', 'PingFang SC', sans-serif; color: #1e293b; }
+        :root {
+            --sm-side-bg: #0f172a;
+            --sm-main-bg: #f1f5f9;
+            --sm-primary: #6366f1;
+            --sm-primary-light: #818cf8;
+            --sm-surface: #ffffff;
+            --sm-border: #e2e8f0;
+            --sm-text: #1e293b;
+            --sm-muted: #94a3b8;
+            --sm-radius: 14px;
+            --sm-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03);
+            --sm-shadow-lg: 0 10px 25px -5px rgba(0,0,0,0.06), 0 4px 10px -6px rgba(0,0,0,0.04);
+        }
+        body {
+            margin: 0;
+            background: var(--sm-main-bg);
+            font-family: 'Inter', 'PingFang SC', -apple-system, sans-serif;
+            color: var(--sm-text);
+            -webkit-font-smoothing: antialiased;
+        }
         #app { height: 100vh; display: flex; overflow: hidden; }
 
         /* 侧边栏 */
-        .sidebar { width: 260px; background: var(--sm-side-bg); display: flex; flex-direction: column; color: #cbd5e1; }
-        .logo { height: 75px; display: flex; align-items: center; padding: 0 25px; font-size: 22px; font-weight: 800; color: #fff; border-bottom: 1px solid #2d333b; }
-        .logo span { color: #6366f1; margin-left: 4px; }
+        .sidebar {
+            width: 260px;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+            display: flex;
+            flex-direction: column;
+            color: #cbd5e1;
+            box-shadow: 2px 0 20px rgba(0,0,0,0.15);
+            z-index: 10;
+        }
+        .logo {
+            height: 72px;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            font-size: 22px;
+            font-weight: 800;
+            color: #fff;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            letter-spacing: -0.5px;
+        }
+        .logo span { background: linear-gradient(135deg, #6366f1, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-left: 2px; }
 
-        .el-menu { border: none !important; flex: 1; padding: 15px 0; }
-        .menu-group-title { font-size: 12px; color: #475569; padding: 10px 25px 5px; font-weight: 700; letter-spacing: 1px; margin-top: 5px; }
-        .el-menu-item { height: 45px !important; margin: 4px 15px; border-radius: 10px; color: #94a3b8 !important; }
-        .el-menu-item:hover { background: rgba(255,255,255,0.05) !important; color: #fff !important; }
-        .el-menu-item.is-active { background: var(--sm-primary) !important; color: #fff !important; font-weight: 600; }
+        .el-menu { border: none !important; flex: 1; padding: 12px 0; }
+        .menu-group-title {
+            font-size: 11px;
+            color: #475569;
+            padding: 16px 24px 6px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+        .el-menu-item {
+            height: 44px !important;
+            margin: 2px 12px;
+            border-radius: 10px;
+            color: #94a3b8 !important;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+        .el-menu-item:hover { background: rgba(255,255,255,0.06) !important; color: #e2e8f0 !important; }
+        .el-menu-item.is-active {
+            background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(139,92,246,0.15)) !important;
+            color: #a5b4fc !important;
+            font-weight: 600;
+            box-shadow: inset 3px 0 0 var(--sm-primary);
+        }
 
-        .logout-item:hover { background: rgba(239, 68, 68, 0.1) !important; color: #ef4444 !important; }
+        .logout-item:hover { background: rgba(239,68,68,0.12) !important; color: #f87171 !important; }
 
-        .ai-status { padding: 20px; border-top: 1px solid #2d333b; background: #1a1d21; }
-        .ai-chip { background: #0f1113; padding: 12px; border-radius: 12px; border: 1px solid #334155; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: 0.3s; }
-        .ai-chip:hover { border-color: #6366f1; box-shadow: 0 0 15px rgba(99,102,241,0.2); }
-        .pulse-dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; animation: pulse 2s infinite; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+        .ai-status { padding: 18px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(0,0,0,0.2); }
+        .ai-chip {
+            background: rgba(99,102,241,0.08);
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(99,102,241,0.15);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .ai-chip:hover {
+            border-color: rgba(99,102,241,0.4);
+            box-shadow: 0 0 20px rgba(99,102,241,0.15);
+            background: rgba(99,102,241,0.12);
+        }
+        .pulse-dot {
+            width: 9px;
+            height: 9px;
+            background: #34d399;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #34d399;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
 
         .main-container { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-        .header { height: 75px; background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 35px; border-bottom: 1px solid #e2e8f0; }
-        .view-port { flex: 1; padding: 30px 40px; overflow-y: auto; background: #f8fafc; display: flex; flex-direction: column; }
+        .header {
+            height: 72px;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 32px;
+            border-bottom: 1px solid var(--sm-border);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+        .view-port { flex: 1; padding: 28px 36px; overflow-y: auto; background: var(--sm-main-bg); display: flex; flex-direction: column; }
 
-        .hero-section { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-radius: 20px; padding: 40px; color: #fff; display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-shrink: 0; }
-        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 25px; margin-bottom: 30px; flex-shrink: 0; }
-        .stat-card { background: #fff; padding: 25px; border-radius: 18px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; flex-direction: column; position: relative; overflow: hidden; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
-        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
-        .stat-card .bg-icon { position: absolute; right: -15px; bottom: -15px; font-size: 90px; opacity: 0.05; transform: rotate(-15deg); }
-        .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-        .card-label { color: #64748b; font-size: 14px; font-weight: 500; }
-        .card-value { font-size: 32px; font-weight: 800; color: #1e293b; }
+        .hero-section {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 20px;
+            padding: 40px 44px;
+            color: #fff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+            flex-shrink: 0;
+            box-shadow: 0 15px 40px -10px rgba(15,23,42,0.3);
+        }
+        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 28px; flex-shrink: 0; }
+        .stat-card {
+            background: var(--sm-surface);
+            padding: 22px 24px;
+            border-radius: var(--sm-radius);
+            box-shadow: var(--sm-shadow);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            border: 1px solid var(--sm-border);
+        }
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--sm-shadow-lg);
+            border-color: #cbd5e1;
+        }
+        .stat-card .bg-icon { position: absolute; right: -10px; bottom: -10px; font-size: 80px; opacity: 0.04; transform: rotate(-15deg); }
+        .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .card-label { color: #64748b; font-size: 13px; font-weight: 500; }
+        .card-value { font-size: 34px; font-weight: 800; color: #0f172a; line-height: 1; }
 
-        .table-wrap { background: #fff; border-radius: 18px; padding: 25px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.04); display: flex; flex-direction: column; }
+        .table-wrap {
+            background: var(--sm-surface);
+            border-radius: var(--sm-radius);
+            padding: 24px;
+            box-shadow: var(--sm-shadow);
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--sm-border);
+        }
 
-        .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin-bottom: 30px; height: 300px; flex-shrink: 0; }
-        .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; flex: 1; margin-bottom: 10px; }
+        .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; margin-bottom: 28px; height: 300px; flex-shrink: 0; }
+        .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; flex: 1; margin-bottom: 10px; }
 
         .clock-panel {
-            background: #fff;
-            border-radius: 18px;
+            background: var(--sm-surface);
+            border-radius: var(--sm-radius);
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.04);
+            box-shadow: var(--sm-shadow);
             position: relative;
             overflow: hidden;
-            border: 1px solid rgba(0,0,0,0.03);
+            border: 1px solid var(--sm-border);
         }
-        .digital-time { font-size: 56px; font-weight: 900; letter-spacing: -1px; font-family: 'JetBrains Mono', 'Inter', monospace; color: #0f172a; line-height: 1; }
-        .digital-date { font-size: 15px; color: #64748b; margin-top: 15px; font-weight: 500; letter-spacing: 1px; }
-        .clock-tag { margin-top: 25px; font-size: 11px; color: #4f46e5; font-weight: 800; background: rgba(79,70,229,0.08); padding: 5px 15px; border-radius: 20px; letter-spacing: 1px; }
+        .clock-panel::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 60% 40%, rgba(99,102,241,0.04) 0%, transparent 50%);
+        }
+        .digital-time { font-size: 54px; font-weight: 900; letter-spacing: -1px; font-family: 'JetBrains Mono', 'Inter', monospace; color: #0f172a; line-height: 1; position: relative; }
+        .digital-date { font-size: 14px; color: #64748b; margin-top: 12px; font-weight: 500; letter-spacing: 1px; position: relative; }
+        .clock-tag { margin-top: 20px; font-size: 10px; color: #6366f1; font-weight: 700; background: rgba(99,102,241,0.08); padding: 5px 14px; border-radius: 20px; letter-spacing: 1.5px; position: relative; }
 
-        .notice-item { padding: 12px 14px; border-bottom: 1px dashed #e2e8f0; cursor: pointer; transition: background 0.2s; border-radius: 8px; margin-bottom: 5px; }
-        .notice-item:hover { background: #f8fafc; }
-        .notice-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+        .notice-item {
+            padding: 13px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: 8px;
+            margin-bottom: 2px;
+        }
+        .notice-item:hover { background: #f8fafc; transform: translateX(2px); }
+        .notice-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
         .notice-time { font-size: 11px; color: #94a3b8; }
-        .notice-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: normal;}
+        .notice-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: normal;}
 
         .todo-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
-        .todo-text-done { text-decoration: line-through; color: #94a3b8; opacity: 0.7; }
+        .todo-text-done { text-decoration: line-through; color: #94a3b8; opacity: 0.6; }
 
+        /* 表格优化 */
+        .el-table {
+            --el-table-border-color: #f1f5f9;
+            font-size: 13px;
+        }
+        .el-table th.el-table__cell {
+            background: #f8fafc;
+            color: #64748b;
+            font-weight: 600;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #e2e8f0;
+        }
         .el-table .cell { white-space: nowrap !important; }
+        .el-table tr.row-unread { background-color: #f0f4ff !important; }
+        .el-table tr.row-unread:hover > td { background-color: #e8edfb !important; }
         .star-on { color: #f59e0b !important; }
         .el-tooltip__trigger:focus { outline: none; }
-        .mail-subject { cursor: pointer; transition: color 0.2s; }
-        .mail-subject:hover { color: var(--sm-primary); }
 
         /* 同步按钮区域样式 */
-        .sync-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+        .sync-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 14px 18px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0; }
         .sync-bar .el-button { font-weight: 600; }
+
+        /* 按钮微调 */
+        .el-button--primary { --el-button-bg-color: #6366f1; --el-button-border-color: #6366f1; }
+        .el-button--primary:hover { --el-button-bg-color: #4f46e5; --el-button-border-color: #4f46e5; }
+        .el-button--success { --el-button-bg-color: #10b981; --el-button-border-color: #10b981; }
     </style>
 </head>
 <body>
@@ -242,7 +397,7 @@
                     <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
                 </div>
                 <!-- ====== 邮件表格 ====== -->
-                <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed">
+                <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="tableRowClass">
                     <el-table-column width="50" align="center">
                         <template #default="scope">
                             <el-icon :class="{'star-on': scope.row.isStar === 1}" style="cursor:pointer; font-size: 18px;" @click="toggleStar(scope.row)">
@@ -252,16 +407,16 @@
                     </el-table-column>
                     <!-- 草稿箱列 -->
                     <template v-if="activeMenu === 'draft'">
-                        <el-table-column prop="recipient" label="收件人" width="180" show-overflow-tooltip></el-table-column>
-                        <el-table-column prop="subject" label="主题" width="200" show-overflow-tooltip>
+                        <el-table-column prop="recipient" label="收件人" width="170" show-overflow-tooltip></el-table-column>
+                        <el-table-column label="邮件内容" min-width="340" show-overflow-tooltip>
                             <template #default="scope">
-                                <span class="mail-subject" style="cursor:pointer" @click="editDraft(scope.row)">
-                                    {{ scope.row.subject || '(无主题)' }}
-                                </span>
+                                <div style="cursor:pointer" @click="editDraft(scope.row)">
+                                    <div style="font-weight:600; color:#1e293b; margin-bottom:3px;">{{ scope.row.subject || '(无主题)' }}</div>
+                                    <div style="font-size:12px; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ scope.row.content || '' }}</div>
+                                </div>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="content" label="内容" min-width="300" show-overflow-tooltip></el-table-column>
-                        <el-table-column prop="sendTime" label="保存时间" width="160" align="center">
+                        <el-table-column prop="sendTime" label="保存时间" width="150" align="center">
                             <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
                         </el-table-column>
                         <el-table-column label="操作" width="180" align="center" fixed="right">
@@ -274,48 +429,28 @@
                             </template>
                         </el-table-column>
                     </template>
-                    <!-- 发件箱列：收件人 / 收件邮箱 / 内容 -->
-                    <template v-else-if="activeMenu === 'sent'">
-                        <el-table-column label="收件人" width="150" show-overflow-tooltip>
-                            <template #default="scope">{{ parseAddress(scope.row.recipient).name }}</template>
-                        </el-table-column>
-                        <el-table-column label="收件邮箱" width="200" show-overflow-tooltip>
-                            <template #default="scope">{{ parseAddress(scope.row.recipient).email }}</template>
-                        </el-table-column>
-                        <el-table-column label="内容" min-width="300" show-overflow-tooltip>
-                            <template #default="scope">
-                                <span class="mail-subject" :style="{fontWeight: scope.row.status === 0 ? '800' : '400'}" @click="openDetail(scope.row)">
-                                    {{ scope.row.subject }}
-                                </span>
-                            </template>
-                        </el-table-column>
-                        <el-table-column prop="sendTime" label="时间" width="160" align="center">
-                            <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
-                        </el-table-column>
-                        <el-table-column label="操作" width="140" align="center" fixed="right">
-                            <template #default="scope">
-                                <el-button-group>
-                                    <el-tooltip content="移入回收站"><el-button icon="delete" type="danger" plain size="small" @click="trashMail(scope.row.id)" /></el-tooltip>
-                                </el-button-group>
-                            </template>
-                        </el-table-column>
-                    </template>
-                    <!-- 收件箱和其他列：发件人 / 发件邮箱 / 内容 -->
+                    <!-- 收件箱 / 发件箱 / 星标 / 回收站 统一列 -->
                     <template v-else>
-                        <el-table-column label="发件人" width="150" show-overflow-tooltip>
-                            <template #default="scope">{{ parseAddress(scope.row.sender).name }}</template>
-                        </el-table-column>
-                        <el-table-column label="发件邮箱" width="200" show-overflow-tooltip>
-                            <template #default="scope">{{ parseAddress(scope.row.sender).email }}</template>
-                        </el-table-column>
-                        <el-table-column label="内容" min-width="300" show-overflow-tooltip>
+                        <el-table-column label="邮箱" width="220" show-overflow-tooltip>
                             <template #default="scope">
-                                <span class="mail-subject" :style="{fontWeight: scope.row.status === 0 ? '800' : '400'}" @click="openDetail(scope.row)">
-                                    {{ scope.row.subject }}
+                                <span style="font-weight:500; color:#334155;">
+                                    {{ activeMenu === 'sent' ? parseAddress(scope.row.recipient).email : parseAddress(scope.row.sender).email }}
                                 </span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="sendTime" label="时间" width="160" align="center">
+                        <el-table-column label="邮件内容" min-width="340" show-overflow-tooltip>
+                            <template #default="scope">
+                                <div style="cursor:pointer" @click="openDetail(scope.row)">
+                                    <div :style="{fontWeight: scope.row.status === 0 ? '700' : '500', color:'#1e293b', marginBottom:'4px', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}">
+                                        {{ scope.row.subject || '(无主题)' }}
+                                    </div>
+                                    <div style="font-size:12px; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                        {{ cleanContent(scope.row.content) }}
+                                    </div>
+                                </div>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="sendTime" label="时间" width="150" align="center">
                             <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
                         </el-table-column>
                         <el-table-column label="操作" width="140" align="center" fixed="right">
@@ -721,7 +856,7 @@
 
             const delContact = async (id) => {
                 await ElMessageBox.confirm('确定删除？', '提示', { type: 'warning' });
-                await axios.delete(`http://localhost:8081/api/email/contact/delete/${id}?currentUsername=${currentAdmin.value}`);
+                await axios.delete(`http://localhost:8081/api/email/contact/${id}?currentUsername=${currentAdmin.value}`);
                 fetchContacts();
             };
 
@@ -930,10 +1065,18 @@
                 if (!addr || addr === '未知') return { name: '未知', email: '' };
                 const match = addr.match(/^(.+?)\s*<(.+?)>$/);
                 if (match) return { name: match[1].trim(), email: match[2].trim() };
-                // 如果包含 @ 则是纯邮箱
                 if (addr.includes('@')) return { name: '', email: addr.trim() };
                 return { name: addr.trim(), email: '' };
             };
+
+            // 清洗邮件正文用于列表预览
+            const cleanContent = (c) => {
+                if (!c) return '';
+                return c.replace(/\s+/g, ' ').replace(/<\/?[^>]+>/g, '').trim().substring(0, 80);
+            };
+
+            // 表格行样式：未读加粗背景
+            const tableRowClass = ({ row }) => row.status === 0 ? 'row-unread' : '';
 
             onMounted(() => {
                 updateClock();
@@ -952,7 +1095,7 @@
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout, goTodo,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
-                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, addTodo, deleteTodo, toggleTodoStatus,
+                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, cleanContent, tableRowClass, addTodo, deleteTodo, toggleTodoStatus,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
                 saveDraft, sendDraft, deleteDraft, editDraft
             };

@@ -191,6 +191,14 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 return result;
             }
 
+            // 同步前：清除该文件夹下所有非星标邮件，确保每次同步为全量刷新
+            int syncType = "inbox".equals(folder) ? 0 : 1;
+            LambdaQueryWrapper<EmailInfo> clearWrapper = new LambdaQueryWrapper<>();
+            clearWrapper.eq(EmailInfo::getUserId, userId)
+                    .eq(EmailInfo::getType, syncType)
+                    .eq(EmailInfo::getIsStar, 0);
+            this.remove(clearWrapper);
+
             Folder mailFolder = store.getFolder(folderName);
             mailFolder.open(Folder.READ_ONLY);
 
@@ -247,9 +255,13 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 emailInfo.setSubject(msg.getSubject());
                 emailInfo.setContent(getTextFromMessage(msg));
 
-                if (msg.getSentDate() != null) {
+                // 收件箱优先取服务器接收时间（真实收件时间），发件箱取发送时间
+                java.util.Date mailDate = "inbox".equals(folder) ? msg.getReceivedDate() : msg.getSentDate();
+                if (mailDate == null) mailDate = msg.getSentDate();
+                if (mailDate == null) mailDate = msg.getReceivedDate();
+                if (mailDate != null) {
                     emailInfo.setSendTime(LocalDateTime.ofInstant(
-                            msg.getSentDate().toInstant(), ZoneId.systemDefault()));
+                            mailDate.toInstant(), ZoneId.systemDefault()));
                 }
 
                 emailInfo.setType("inbox".equals(folder) ? 0 : 1);
