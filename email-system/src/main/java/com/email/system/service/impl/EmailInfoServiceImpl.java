@@ -53,20 +53,23 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
         String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ").trim() : "无正文内容";
 
-        // RAG 向量检索：召回 Top-3 + 单条截断防prompt溢出
+        // RAG 向量检索：召回 Top-5 + 单条截断防prompt溢出
         StringBuilder referenceContext = new StringBuilder();
         try {
-            String query = content.length() > 400 ? content.substring(0, 400) : content;
-            List<EmbeddingMatch<TextSegment>> matches = vectorStoreUtils.searchSimilar(query, 3);
+            String query = content.length() > 600 ? content.substring(0, 600) : content;
+            List<EmbeddingMatch<TextSegment>> matches = vectorStoreUtils.searchSimilar(query, 5);
             if (matches != null && !matches.isEmpty()) {
-                for (EmbeddingMatch<TextSegment> m : matches) {
-                    String text = m.embedded().text();
-                    if (text.length() > 2000) text = text.substring(0, 2000);
-                    referenceContext.append(text).append("\n");
+                for (int i = 0; i < matches.size(); i++) {
+                    String text = matches.get(i).embedded().text();
+                    if (text.length() > 3000) text = text.substring(0, 3000);
+                    referenceContext.append(i + 1).append(". ").append(text).append("\n");
                 }
+            } else {
+                referenceContext.append("暂无相关系统档案，请基于常识判断或告知查无此信息。");
             }
         } catch (Exception e) {
             System.err.println("RAG检索异常: " + e.getMessage());
+            referenceContext.append("暂无相关系统档案，请基于常识判断或告知查无此信息。");
         }
 
         String prompt = String.format(
