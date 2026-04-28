@@ -71,12 +71,14 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             System.err.println("RAG检索异常: " + e.getMessage());
         }
 
-        // 精简Prompt：保留全部业务规则，压缩token量
+        // 精简Prompt：保留全部业务规则 + 兜底机制
         String prompt = String.format(
             "企业行政助理拟稿。\n发件:%s\n主题:%s\n正文:%s\n%s" +
             "【铁律】\n" +
             "1.查询类(颜色/面料/尺码等):知识库有则全量列出,用顿号连接成段,用中文名不用代码,禁止省略禁止换行列表\n" +
             "2.通知类:确认收到并跟进\n3.邀约类:感谢并参加\n4.日常类:专业回复\n" +
+            "【兜底】若提问意图不明、知识库无匹配信息或超出知识库范围，严禁编造，直接回复:" +
+            "'您好：\\n\\n感谢您的来信！您的问题已收悉，我们会尽快核实相关信息并给您确切答复。如有其他问题，欢迎随时联系。\\n\\n期待您的回复！\\n管理员'\n" +
             "【禁忌】禁说'好的/为您全量输出/根据检索'等AI用语\n" +
             "【格式】您好：\\n(正文)\\n期待您的回复！\\n管理员",
             sender, subject,
