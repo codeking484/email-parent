@@ -53,15 +53,17 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
         String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ").trim() : "无正文内容";
 
-        // RAG 向量检索：召回 Top-3 相关 CSV 知识库内容
+        // RAG 向量检索：Top-3 + 单条截断2000字符防prompt膨胀
         String ragContext = "";
         try {
-            String query = content.length() > 500 ? content.substring(0, 500) : content;
+            String query = content.length() > 400 ? content.substring(0, 400) : content;
             List<EmbeddingMatch<TextSegment>> matches = vectorStoreUtils.searchSimilar(query, 3);
             if (matches != null && !matches.isEmpty()) {
                 StringBuilder sb = new StringBuilder();
                 for (EmbeddingMatch<TextSegment> m : matches) {
-                    sb.append(m.embedded().text()).append("\n");
+                    String text = m.embedded().text();
+                    if (text.length() > 2000) text = text.substring(0, 2000);
+                    sb.append(text).append("\n");
                 }
                 ragContext = sb.toString();
             }
@@ -69,21 +71,20 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             System.err.println("RAG检索异常: " + e.getMessage());
         }
 
-        // 构建 Prompt（含 CSV 知识库参考）
-        StringBuilder promptBuilder = new StringBuilder();
-        promptBuilder.append("你是企业行政助理，请拟稿回复邮件。\n");
-        promptBuilder.append("发件人:").append(sender).append("\n");
-        promptBuilder.append("主题:").append(subject).append("\n");
-        promptBuilder.append("正文:").append(content.length() > 800 ? content.substring(0, 800) : content).append("\n");
-        if (!ragContext.isEmpty()) {
-            promptBuilder.append("【请严格参考以下知识库内容回复，禁止编造】:\n").append(ragContext);
-        }
-        promptBuilder.append("规则:1.商品查询类-全量列出知识库中所有匹配选项用顿号连接,用中文名不用代码 ");
-        promptBuilder.append("2.通知类-确认收到 3.邀约类-感谢并参加 4.日常类-专业回复。");
-        promptBuilder.append("以'您好：'开头,'期待您的回复！管理员'结尾。");
+        // 精简Prompt：保留全部业务规则，压缩token量
+        String prompt = String.format(
+            "企业行政助理拟稿。\n发件:%s\n主题:%s\n正文:%s\n%s" +
+            "【铁律】\n" +
+            "1.查询类(颜色/面料/尺码等):知识库有则全量列出,用顿号连接成段,用中文名不用代码,禁止省略禁止换行列表\n" +
+            "2.通知类:确认收到并跟进\n3.邀约类:感谢并参加\n4.日常类:专业回复\n" +
+            "【禁忌】禁说'好的/为您全量输出/根据检索'等AI用语\n" +
+            "【格式】您好：\\n(正文)\\n期待您的回复！\\n管理员",
+            sender, subject,
+            content.length() > 600 ? content.substring(0, 600) : content,
+            ragContext.isEmpty() ? "" : "【知识库(唯一依据禁编造)】:\n" + ragContext
+        );
 
-        String prompt = promptBuilder.toString();
-        System.out.println("===== AI Prompt (RAG增强) =====");
+        System.out.println("===== AI Prompt =====");
         System.out.println(prompt);
 
         try {
