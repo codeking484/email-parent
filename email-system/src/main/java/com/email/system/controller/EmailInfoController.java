@@ -299,6 +299,59 @@ public class EmailInfoController {
     }
 
     /**
+     * 获取邮件附件列表
+     */
+    @GetMapping("/attachments/{emailId}")
+    public Map<String, Object> getAttachments(@PathVariable Long emailId, @RequestParam String currentUsername) {
+        Map<String, Object> res = new HashMap<>();
+        try {
+            EmailInfo email = emailInfoService.getById(emailId);
+            if (email == null || email.getReplyContent() == null || email.getReplyContent().isEmpty()) {
+                res.put("code", 200);
+                res.put("data", new java.util.ArrayList<>());
+                return res;
+            }
+            String[] names = email.getReplyContent().split("\\|\\|");
+            res.put("code", 200);
+            res.put("data", java.util.Arrays.asList(names));
+        } catch (Exception e) {
+            res.put("code", 500);
+            res.put("msg", "获取附件列表失败");
+        }
+        return res;
+    }
+
+    /**
+     * 下载邮件附件
+     */
+    @GetMapping("/download/{emailId}/{fileName}")
+    public void downloadAttachment(@PathVariable Long emailId, @PathVariable String fileName,
+                                   @RequestParam String currentUsername,
+                                   jakarta.servlet.http.HttpServletResponse response) throws Exception {
+        EmailInfo email = emailInfoService.getById(emailId);
+        if (email == null || email.getMessageId() == null) {
+            response.sendError(404, "邮件不存在");
+            return;
+        }
+        String msgIdSafe = email.getMessageId().replaceAll("[^a-zA-Z0-9@._-]", "_");
+        java.io.File file = new java.io.File("attachments/" + msgIdSafe + "/" + fileName);
+        if (!file.exists()) {
+            response.sendError(404, "附件不存在");
+            return;
+        }
+        response.setContentType("application/octet-stream");
+        response.setHeader("Content-Disposition", "attachment; filename=\"" +
+                java.net.URLEncoder.encode(fileName, "UTF-8") + "\"");
+        response.setContentLength((int) file.length());
+        try (java.io.FileInputStream fis = new java.io.FileInputStream(file);
+             java.io.OutputStream os = response.getOutputStream()) {
+            byte[] buf = new byte[8192];
+            int len;
+            while ((len = fis.read(buf)) > 0) os.write(buf, 0, len);
+        }
+    }
+
+    /**
      * 保存草稿
      */
     @PostMapping("/draft")

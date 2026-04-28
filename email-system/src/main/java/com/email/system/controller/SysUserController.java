@@ -170,6 +170,64 @@ public class SysUserController {
     }
 
     /**
+     * 找回密码接口：通过用户名+绑定邮箱验证身份，重置密码
+     */
+    @PostMapping("/forgotPwd")
+    public Map<String, Object> forgotPwd(@RequestBody Map<String, String> params,
+                                         @RequestParam String captcha,
+                                         HttpSession session) {
+        Map<String, Object> result = new HashMap<>();
+
+        // 1. 验证码校验
+        String sessionCode = (String) session.getAttribute("reg_captcha");
+        if (sessionCode == null || !sessionCode.equalsIgnoreCase(captcha)) {
+            result.put("code", 400);
+            result.put("msg", "验证码错误、已失效或未获取验证码");
+            return result;
+        }
+
+        String username = params.get("username");
+        String email = params.get("email");
+        String newPassword = params.get("newPassword");
+
+        // 2. 参数校验
+        if (username == null || email == null || newPassword == null) {
+            result.put("code", 400);
+            result.put("msg", "账号、绑定邮箱和新密码均不能为空");
+            return result;
+        }
+
+        // 3. 密码格式校验
+        if (!newPassword.matches(PWD_REGEX)) {
+            result.put("code", 400);
+            result.put("msg", "新密码格式不正确：须为6-16位，且包含字母和数字");
+            return result;
+        }
+
+        // 4. 查找用户（用户名和邮箱必须同时匹配）
+        LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(SysUser::getUsername, username)
+                    .eq(SysUser::getEmail, email);
+        SysUser sysUser = sysUserService.getOne(queryWrapper);
+
+        if (sysUser == null) {
+            result.put("code", 404);
+            result.put("msg", "账号不存在或绑定的邮箱不匹配");
+            return result;
+        }
+
+        // 5. 更新密码
+        sysUser.setPassword(newPassword);
+        sysUser.setUpdateTime(LocalDateTime.now());
+        sysUserService.updateById(sysUser);
+        session.removeAttribute("reg_captcha");
+
+        result.put("code", 200);
+        result.put("msg", "密码重置成功，请使用新密码登录");
+        return result;
+    }
+
+    /**
      * 更新账户信息：绑定邮箱和SMTP授权码
      */
     @PostMapping("/updateProfile")

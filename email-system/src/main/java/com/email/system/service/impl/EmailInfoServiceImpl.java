@@ -203,14 +203,6 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 return result;
             }
 
-            // 同步前：清除该文件夹下所有非星标邮件，确保每次同步为全量刷新
-            int syncType = "inbox".equals(folder) ? 0 : 1;
-            LambdaQueryWrapper<EmailInfo> clearWrapper = new LambdaQueryWrapper<>();
-            clearWrapper.eq(EmailInfo::getUserId, userId)
-                    .eq(EmailInfo::getType, syncType)
-                    .eq(EmailInfo::getIsStar, 0);
-            this.remove(clearWrapper);
-
             Folder mailFolder = store.getFolder(folderName);
             mailFolder.open(Folder.READ_ONLY);
 
@@ -262,11 +254,11 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 }
             }
 
-            // 筛选出新邮件（需要拉取正文的）
+            // 筛选出新邮件（需要拉取正文的），跳过无Message-ID的邮件防止重复添加
             List<Message> newMessages = new ArrayList<>();
             for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
-                if (msgId == null || !existingIds.contains(msgId)) {
+                if (msgId != null && !existingIds.contains(msgId)) {
                     newMessages.add(msg);
                 }
             }
@@ -283,12 +275,19 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
             for (Message msg : newMessages) {
                 EmailInfo emailInfo = new EmailInfo();
+                String msgId = getHeader(msg, "Message-ID");
                 emailInfo.setUserId(userId);
-                emailInfo.setMessageId(getHeader(msg, "Message-ID"));
+                emailInfo.setMessageId(msgId);
                 emailInfo.setSender(getAddress(msg.getFrom()));
                 emailInfo.setRecipient(getAddress(msg.getAllRecipients()));
                 emailInfo.setSubject(msg.getSubject());
-                emailInfo.setContent(getTextFromMessage(msg));
+                // 正文提取 + 附件落盘（以messageId为目录名）
+                String msgIdSafe = (msgId != null) ? msgId.replaceAll("[^a-zA-Z0-9@._-]", "_") : "unknown";
+                AttachmentResult ar = getTextAndAttachments(msg, msgIdSafe);
+                emailInfo.setContent(ar.text);
+                if (ar.attachmentNames != null && !ar.attachmentNames.isEmpty()) {
+                    emailInfo.setReplyContent(String.join("||", ar.attachmentNames));
+                }
 
                 java.util.Date mailDate = "inbox".equals(folder) ? msg.getReceivedDate() : msg.getSentDate();
                 if (mailDate == null) mailDate = msg.getSentDate();
@@ -370,38 +369,67 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
     }
 
     /**
-     * 提取邮件正文（支持纯文本和HTML，HTML内容使用Jsoup清洗为安全纯文本）
+     * 提取邮件正文+附件，附件落盘到 attachments/{msgIdSafe}/ 目录
      */
-    private String getTextFromMessage(Message message) throws Exception {
-        String result = "";
+    private AttachmentResult getTextAndAttachments(Message message, String msgIdSafe) throws Exception {
+        String text = "";
         boolean isHtml = false;
+        List<String> attachNames = new ArrayList<>();
+
         if (message.isMimeType("text/plain")) {
-            result = message.getContent().toString();
+            text = message.getContent().toString();
         } else if (message.isMimeType("text/html")) {
-            result = message.getContent().toString();
+            text = message.getContent().toString();
             isHtml = true;
         } else if (message.isMimeType("multipart/*")) {
             Multipart multipart = (Multipart) message.getContent();
             for (int i = 0; i < multipart.getCount(); i++) {
                 BodyPart bodyPart = multipart.getBodyPart(i);
-                if (Part.ATTACHMENT.equalsIgnoreCase(bodyPart.getDisposition())) continue;
-                if (bodyPart.isMimeType("text/plain")) {
-                    result = bodyPart.getContent().toString();
-                    isHtml = false;
-                    break;
-                } else if (bodyPart.isMimeType("text/html")) {
-                    result = bodyPart.getContent().toString();
-                    isHtml = true;
+                String disp = bodyPart.getDisposition();
+                // 附件处理：保存到磁盘
+                if (Part.ATTACHMENT.equalsIgnoreCase(disp)) {
+                    String fileName = bodyPart.getFileName();
+                    if (fileName != null && !fileName.isEmpty()) {
+                        try {
+                            fileName = MimeUtility.decodeText(fileName);
+                        } catch (Exception ignored) {}
+                        java.io.File dir = new java.io.File("attachments/" + msgIdSafe);
+                        if (!dir.exists()) dir.mkdirs();
+                        java.io.File out = new java.io.File(dir, fileName);
+                        try (java.io.InputStream in = bodyPart.getInputStream();
+                             java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                            byte[] buf = new byte[8192];
+                            int len;
+                            while ((len = in.read(buf)) > 0) fos.write(buf, 0, len);
+                        }
+                        attachNames.add(fileName);
+                    }
+                    continue;
+                }
+                // 正文部分
+                if (text.isEmpty()) {
+                    if (bodyPart.isMimeType("text/plain")) {
+                        text = bodyPart.getContent().toString();
+                        isHtml = false;
+                    } else if (bodyPart.isMimeType("text/html")) {
+                        text = bodyPart.getContent().toString();
+                        isHtml = true;
+                    }
                 }
             }
         }
-        // HTML清洗：保留安全的基础格式标签（b/i/p/br等），前端以v-html渲染还原邮件样式
-        if (isHtml && !result.isEmpty()) {
-            result = Jsoup.clean(result, Safelist.basic());
+        if (isHtml && !text.isEmpty()) {
+            text = Jsoup.clean(text, Safelist.basic());
         }
-        if (result.length() > 10000) {
-            result = result.substring(0, 10000) + "\n...(内容过长已截断)";
+        if (text.length() > 10000) {
+            text = text.substring(0, 10000) + "\n...(内容过长已截断)";
         }
-        return result;
+        return new AttachmentResult(text, attachNames);
+    }
+
+    private static class AttachmentResult {
+        final String text;
+        final List<String> attachmentNames;
+        AttachmentResult(String text, List<String> names) { this.text = text; this.attachmentNames = names; }
     }
 }

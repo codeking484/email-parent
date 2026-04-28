@@ -754,18 +754,36 @@
         </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="邮件详情" width="680px">
+    <el-dialog v-model="detailVisible" title="邮件详情" width="700px">
         <div v-if="currentMail" style="padding: 10px 0;">
-            <h2 style="margin-top: 0; margin-bottom: 12px; font-size: 20px; color: #1e293b;">{{ currentMail.subject }}</h2>
-            <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; margin-bottom: 16px; font-size: 13px; color: #64748b;">
-                <div><strong style="color: #334155;">发件人：</strong> {{ currentMail.sender }}</div>
+            <h2 style="margin: 0 0 10px; font-size: 20px; color: #1e293b;">{{ currentMail.subject }}</h2>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid #e2e8f0; margin-bottom:14px; font-size:13px; color:#64748b;">
+                <div>
+                    <strong style="color:#334155;">{{ activeMenu === 'sent' ? '收件人' : '发件人' }}：</strong>
+                    {{ activeMenu === 'sent' ? currentMail.recipient : currentMail.sender }}
+                </div>
                 <div>{{ formatTime(currentMail.sendTime) }}</div>
             </div>
             <div class="mail-body" v-html="currentMail.content || '<p style=\'color:#94a3b8\'>（暂无正文内容）</p>'"></div>
+            <!-- 附件区域 -->
+            <div v-if="attachFiles.length > 0" style="margin-top:16px; padding-top:14px; border-top:1px solid #e2e8f0;">
+                <div style="font-size:13px; font-weight:600; color:#475569; margin-bottom:8px;">
+                    <el-icon style="margin-right:4px;"><paperclip /></el-icon>附件 ({{ attachFiles.length }})
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <el-tag v-for="(f, i) in attachFiles" :key="i" closable type="info" style="cursor:pointer;"
+                        @click="downloadAttachment(currentMail.id, f)" @close="downloadAttachment(currentMail.id, f)">
+                        {{ f }}
+                    </el-tag>
+                </div>
+            </div>
         </div>
         <template #footer>
-            <el-button @click="detailVisible = false">关 闭</el-button>
-            <el-button type="primary" icon="magic-stick" @click="fetchAiReply(currentMail); detailVisible = false">智能回复</el-button>
+            <div style="display:flex; gap:12px; justify-content:flex-end;">
+                <el-button @click="detailVisible = false">关 闭</el-button>
+                <el-button type="info" icon="chat-line-round" @click="manualReply(currentMail); detailVisible = false">手动回复</el-button>
+                <el-button type="primary" icon="magic-stick" @click="fetchAiReply(currentMail); detailVisible = false">智能回复</el-button>
+            </div>
         </template>
     </el-dialog>
 
@@ -892,13 +910,35 @@
                 } catch (e) { ElMessage.error('删除失败'); }
             };
 
-            const openDetail = (row) => {
+            const openDetail = async (row) => {
                 currentMail.value = row;
+                attachFiles.value = [];
                 detailVisible.value = true;
-                if (row.isRead === 0) {
-                    row.isRead = 1;
+                // 加载附件列表
+                try {
+                    const r = await axios.get(`http://localhost:8081/api/email/info/attachments/${row.id}?currentUsername=${currentAdmin.value}`);
+                    if (r.data.code === 200 && r.data.data) attachFiles.value = r.data.data;
+                } catch(e) {}
+                if (row.status === 0) {
+                    row.status = 1;
+                    await axios.post(`http://localhost:8081/api/email/info/read/${row.id}`);
                     if(stats.value.unread > 0) stats.value.unread--;
                 }
+            };
+
+            const manualReply = (mail) => {
+                mailForm.value = {
+                    id: null,
+                    recipient: parseAddress(mail.sender).email || mail.sender,
+                    subject: 'RE: ' + (mail.subject || ''),
+                    content: '\n\n-------- 原始邮件 --------\n发件人: ' + (mail.sender || '') + '\n时间: ' + formatTime(mail.sendTime) + '\n\n' + (mail.content || '')
+                };
+                attachList.value = [];
+                writeVisible.value = true;
+            };
+
+            const downloadAttachment = (emailId, fileName) => {
+                window.open(`http://localhost:8081/api/email/info/download/${emailId}/${encodeURIComponent(fileName)}?currentUsername=${currentAdmin.value}`, '_blank');
             };
 
             const fetchTodos = async () => {
@@ -1091,6 +1131,7 @@
             };
 
             const attachList = ref([]);
+            const attachFiles = ref([]);
             const uploadRef = ref(null);
             const openWrite = (to = '') => {
                 mailForm.value = { id: null, recipient: to, subject: '', content: '' };
@@ -1112,7 +1153,6 @@
                         ElMessage.error(res.data.msg);
                     }
                 } else {
-                    // 使用 FormData 支持附件上传
                     const fd = new FormData();
                     fd.append('recipient', mailForm.value.recipient);
                     fd.append('subject', mailForm.value.subject);
@@ -1120,12 +1160,18 @@
                     attachList.value.forEach(f => {
                         if (f.raw) fd.append('files', f.raw);
                     });
-                    await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, fd, {
+                    const res = await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, fd, {
                         headers: { 'Content-Type': 'multipart/form-data' }
                     });
-                    ElMessage.success('已发送');
-                    writeVisible.value = false;
-                    attachList.value = [];
+                    if (res.data.code === 200) {
+                        ElMessage.success('已发送');
+                        writeVisible.value = false;
+                        attachList.value = [];
+                        if (activeMenu.value === 'sent') goMail('sent');
+                        loadStats();
+                    } else {
+                        ElMessage.error(res.data.msg || '发送失败');
+                    }
                 }
             };
 
@@ -1240,7 +1286,8 @@
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout, goTodo,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
-                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, cleanContent, tableRowClass, addTodo, deleteTodo, toggleTodoStatus,
+                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, cleanContent, tableRowClass,
+                manualReply, downloadAttachment, attachFiles, addTodo, deleteTodo, toggleTodoStatus,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
                 saveDraft, sendDraft, deleteDraft, editDraft
             };
