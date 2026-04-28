@@ -361,9 +361,9 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 }
             }
         }
-        // HTML清洗：剥离脚本、样式、标签，仅保留安全的展示文本
+        // HTML清洗：剥离所有标签及不可见元素，仅保留纯净文本内容
         if (isHtml && !result.isEmpty()) {
-            result = Jsoup.clean(result, Safelist.basic());
+            result = Jsoup.clean(result, Safelist.none());
         }
         if (result.length() > 10000) {
             result = result.substring(0, 10000) + "\n...(内容过长已截断)";
