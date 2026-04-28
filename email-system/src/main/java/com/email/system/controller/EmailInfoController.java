@@ -174,26 +174,19 @@ public class EmailInfoController {
             textPart.setText(content, "UTF-8");
             multipart.addBodyPart(textPart);
 
-            // 生成唯一标识用于附件磁盘存储和下载
-            String msgId = "sent_" + System.currentTimeMillis() + "_" + user.getId();
-            String msgIdSafe = msgId.replaceAll("[^a-zA-Z0-9@._-]", "_");
-
-            // 附件列表（记录到数据库 + 落盘供下载）
+            // 附件列表
             List<String> attachNames = new ArrayList<>();
             if (files != null && !files.isEmpty()) {
-                java.io.File attachDir = new java.io.File("uploads/emails/" + msgIdSafe);
-                if (!attachDir.exists()) attachDir.mkdirs();
                 for (MultipartFile file : files) {
                     if (file != null && !file.isEmpty()) {
                         String fileName = file.getOriginalFilename();
                         if (fileName != null && !fileName.isEmpty()) {
                             fileName = new java.io.File(fileName).getName();
-                            // 落盘供系统内下载
-                            file.transferTo(new java.io.File(attachDir, fileName));
+                            byte[] fileBytes = file.getBytes();
                             // 添加到 MIME 邮件
                             MimeBodyPart attachPart = new MimeBodyPart();
                             attachPart.setDataHandler(new DataHandler(
-                                    new ByteArrayDataSource(file.getBytes(), file.getContentType())));
+                                    new ByteArrayDataSource(fileBytes, file.getContentType())));
                             attachPart.setFileName(MimeUtility.encodeText(fileName));
                             multipart.addBodyPart(attachPart);
                             attachNames.add(fileName);
@@ -205,10 +198,9 @@ public class EmailInfoController {
             mimeMessage.setContent(multipart);
             mimeMessage.saveChanges();
 
-            // 保存记录（含附件元数据 + messageId 用于下载）
+            // 保存记录（含附件元数据）
             EmailInfo emailInfo = new EmailInfo();
             emailInfo.setUserId(user.getId());
-            emailInfo.setMessageId(msgId);
             emailInfo.setSender(user.getEmail());
             emailInfo.setRecipient(recipient);
             emailInfo.setSubject(subject);
@@ -371,7 +363,8 @@ public class EmailInfoController {
             return;
         }
         String msgIdSafe = email.getMessageId().replaceAll("[^a-zA-Z0-9@._-]", "_");
-        java.io.File file = new java.io.File("uploads/emails/" + msgIdSafe + "/" + fileName);
+        String uploadBase = System.getProperty("user.home") + "/smartmail-data/uploads/emails/";
+        java.io.File file = new java.io.File(uploadBase + msgIdSafe + "/" + fileName);
         if (!file.exists()) {
             response.sendError(404, "附件不存在");
             return;

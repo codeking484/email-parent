@@ -419,11 +419,13 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         return new ParseResult(text, isHtml, attachNames);
     }
 
+    private static final String UPLOAD_BASE = System.getProperty("user.home") + "/smartmail-data/uploads/emails/";
+
     /**
      * 将附件流式保存到磁盘
      */
     private void saveAttachmentToDisk(Part part, String msgIdSafe, String fileName) throws Exception {
-        java.io.File dir = new java.io.File("uploads/emails/" + msgIdSafe);
+        java.io.File dir = new java.io.File(UPLOAD_BASE + msgIdSafe);
         if (!dir.exists()) dir.mkdirs();
         java.io.File out = new java.io.File(dir, fileName);
         try (java.io.InputStream in = part.getInputStream();
