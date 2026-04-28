@@ -98,6 +98,7 @@
                 <el-menu-item index="inbox" @click="goMail('inbox')"><el-icon><postcard /></el-icon><span>收件箱</span></el-menu-item>
                 <el-menu-item index="star" @click="goMail('star')"><el-icon><star /></el-icon><span>星标邮件</span></el-menu-item>
                 <el-menu-item index="sent" @click="goMail('sent')"><el-icon><paperclip /></el-icon><span>已发送</span></el-menu-item>
+                <el-menu-item index="draft" @click="goMail('draft')"><el-icon><document /></el-icon><span>草稿箱</span></el-menu-item>
                 <el-menu-item index="trash" @click="goMail('trash')"><el-icon><delete /></el-icon><span>回收站</span></el-menu-item>
                 <el-menu-item index="contact" @click="goContact"><el-icon><user /></el-icon><span>通讯录</span></el-menu-item>
                 <el-menu-item index="notice" @click="goNotice"><el-icon><bell /></el-icon><span>企业通知</span></el-menu-item>
@@ -237,7 +238,7 @@
                     <el-button type="success" icon="refresh" :loading="syncLoading" @click="syncEmails">
                         {{ syncLoading ? '正在同步...' : '同步邮件' }}
                     </el-button>
-                    <span style="font-size: 12px; color: #94a3b8;">从您的授权邮箱拉取最新邮件（最多100封）</span>
+                    <span style="font-size: 12px; color: #94a3b8;">从您的授权邮箱拉取最新邮件（最多30封）</span>
                     <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
                 </div>
                 <!-- ====== 邮件表格 ====== -->
@@ -249,29 +250,87 @@
                             </el-icon>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="recipient" label="联系人" width="200" show-overflow-tooltip></el-table-column>
-                    <el-table-column prop="subject" label="主题内容" min-width="350" show-overflow-tooltip>
-                        <template #default="scope">
-                            <span class="mail-subject" :style="{fontWeight: scope.row.isRead === 0 ? '800' : '400'}" @click="openDetail(scope.row)">
-                                {{scope.row.subject}}
-                            </span>
-                        </template>
-                    </el-table-column>
-                    <el-table-column prop="sendTime" label="时间" width="160" align="center">
-                        <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
-                    </el-table-column>
-                    <el-table-column label="操作" width="140" align="center" fixed="right">
-                        <template #default="scope">
-                            <el-button-group v-if="activeMenu !== 'trash'">
-                                <el-tooltip content="智能拟稿"><el-button icon="magic-stick" type="primary" plain size="small" @click="fetchAiReply(scope.row)" /></el-tooltip>
-                                <el-tooltip content="移入回收站"><el-button icon="delete" type="danger" plain size="small" @click="trashMail(scope.row.id)" /></el-tooltip>
-                            </el-button-group>
-                            <el-button-group v-else>
-                                <el-tooltip content="还原邮件"><el-button icon="refresh-left" type="success" plain size="small" @click="restoreMail(scope.row.id)" /></el-tooltip>
-                                <el-tooltip content="彻底删除"><el-button icon="delete" type="danger" size="small" @click="hardDeleteMail(scope.row.id)" /></el-tooltip>
-                            </el-button-group>
-                        </template>
-                    </el-table-column>
+                    <!-- 草稿箱列 -->
+                    <template v-if="activeMenu === 'draft'">
+                        <el-table-column prop="recipient" label="收件人" width="180" show-overflow-tooltip></el-table-column>
+                        <el-table-column prop="subject" label="主题" width="200" show-overflow-tooltip>
+                            <template #default="scope">
+                                <span class="mail-subject" style="cursor:pointer" @click="editDraft(scope.row)">
+                                    {{ scope.row.subject || '(无主题)' }}
+                                </span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="content" label="内容" min-width="300" show-overflow-tooltip></el-table-column>
+                        <el-table-column prop="sendTime" label="保存时间" width="160" align="center">
+                            <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
+                        </el-table-column>
+                        <el-table-column label="操作" width="180" align="center" fixed="right">
+                            <template #default="scope">
+                                <el-button-group>
+                                    <el-tooltip content="编辑"><el-button icon="edit" size="small" @click="editDraft(scope.row)" /></el-tooltip>
+                                    <el-tooltip content="发送"><el-button icon="promotion" type="primary" size="small" @click="sendDraft(scope.row.id)" /></el-tooltip>
+                                    <el-tooltip content="删除"><el-button icon="delete" type="danger" size="small" @click="deleteDraft(scope.row.id)" /></el-tooltip>
+                                </el-button-group>
+                            </template>
+                        </el-table-column>
+                    </template>
+                    <!-- 发件箱列：收件人 / 收件邮箱 / 内容 -->
+                    <template v-else-if="activeMenu === 'sent'">
+                        <el-table-column label="收件人" width="150" show-overflow-tooltip>
+                            <template #default="scope">{{ parseAddress(scope.row.recipient).name }}</template>
+                        </el-table-column>
+                        <el-table-column label="收件邮箱" width="200" show-overflow-tooltip>
+                            <template #default="scope">{{ parseAddress(scope.row.recipient).email }}</template>
+                        </el-table-column>
+                        <el-table-column label="内容" min-width="300" show-overflow-tooltip>
+                            <template #default="scope">
+                                <span class="mail-subject" :style="{fontWeight: scope.row.status === 0 ? '800' : '400'}" @click="openDetail(scope.row)">
+                                    {{ scope.row.subject }}
+                                </span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="sendTime" label="时间" width="160" align="center">
+                            <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
+                        </el-table-column>
+                        <el-table-column label="操作" width="140" align="center" fixed="right">
+                            <template #default="scope">
+                                <el-button-group>
+                                    <el-tooltip content="移入回收站"><el-button icon="delete" type="danger" plain size="small" @click="trashMail(scope.row.id)" /></el-tooltip>
+                                </el-button-group>
+                            </template>
+                        </el-table-column>
+                    </template>
+                    <!-- 收件箱和其他列：发件人 / 发件邮箱 / 内容 -->
+                    <template v-else>
+                        <el-table-column label="发件人" width="150" show-overflow-tooltip>
+                            <template #default="scope">{{ parseAddress(scope.row.sender).name }}</template>
+                        </el-table-column>
+                        <el-table-column label="发件邮箱" width="200" show-overflow-tooltip>
+                            <template #default="scope">{{ parseAddress(scope.row.sender).email }}</template>
+                        </el-table-column>
+                        <el-table-column label="内容" min-width="300" show-overflow-tooltip>
+                            <template #default="scope">
+                                <span class="mail-subject" :style="{fontWeight: scope.row.status === 0 ? '800' : '400'}" @click="openDetail(scope.row)">
+                                    {{ scope.row.subject }}
+                                </span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="sendTime" label="时间" width="160" align="center">
+                            <template #default="scope">{{ formatTime(scope.row.sendTime) }}</template>
+                        </el-table-column>
+                        <el-table-column label="操作" width="140" align="center" fixed="right">
+                            <template #default="scope">
+                                <el-button-group v-if="activeMenu !== 'trash'">
+                                    <el-tooltip content="智能拟稿"><el-button icon="magic-stick" type="primary" plain size="small" @click="fetchAiReply(scope.row)" /></el-tooltip>
+                                    <el-tooltip content="移入回收站"><el-button icon="delete" type="danger" plain size="small" @click="trashMail(scope.row.id)" /></el-tooltip>
+                                </el-button-group>
+                                <el-button-group v-else>
+                                    <el-tooltip content="还原邮件"><el-button icon="refresh-left" type="success" plain size="small" @click="restoreMail(scope.row.id)" /></el-tooltip>
+                                    <el-tooltip content="彻底删除"><el-button icon="delete" type="danger" size="small" @click="hardDeleteMail(scope.row.id)" /></el-tooltip>
+                                </el-button-group>
+                            </template>
+                        </el-table-column>
+                    </template>
                 </el-table>
             </div>
 
@@ -435,7 +494,12 @@
             <el-form-item label="主题"><el-input v-model="mailForm.subject" /></el-form-item>
             <el-form-item label="正文内容"><el-input v-model="mailForm.content" type="textarea" :rows="10" /></el-form-item>
         </el-form>
-        <template #footer><el-button type="primary" style="width:100%; height:45px;" @click="sendMail">立即发送</el-button></template>
+        <template #footer>
+            <div style="display: flex; gap: 15px;">
+                <el-button style="flex:1; height:45px;" @click="saveDraft">存草稿</el-button>
+                <el-button type="primary" style="flex:1; height:45px;" @click="sendMail">立即发送</el-button>
+            </div>
+        </template>
     </el-dialog>
 
     <el-dialog v-model="detailVisible" title="邮件详情" width="650px">
@@ -719,6 +783,8 @@
             const goMail = async (folder) => {
                 viewMode.value = 'mail'; activeMenu.value = folder;
                 syncResult.value = '';
+                const titles = { inbox: '收件箱', sent: '已发送', star: '星标邮件', trash: '回收站', draft: '草稿箱' };
+                currentPageTitle.value = titles[folder] || '邮件列表';
                 const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
                 emailList.value = res.data.data;
             };
@@ -763,11 +829,74 @@
                 } finally { loading.close(); }
             };
 
-            const openWrite = (to = '') => { mailForm.value = { recipient: to, subject: '', content: '' }; writeVisible.value = true; };
+            const openWrite = (to = '') => { mailForm.value = { id: null, recipient: to, subject: '', content: '' }; writeVisible.value = true; };
 
             const sendMail = async () => {
-                await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, mailForm.value);
-                ElMessage.success('已发送'); writeVisible.value = false;
+                if (mailForm.value.id) {
+                    // 从草稿编辑后直接发送
+                    const res = await axios.post(`http://localhost:8081/api/email/info/send-draft/${mailForm.value.id}?currentUsername=${currentAdmin.value}`);
+                    if (res.data.code === 200) {
+                        ElMessage.success('草稿已发送');
+                        writeVisible.value = false;
+                        if (activeMenu.value === 'draft') goMail('draft');
+                        loadStats();
+                    } else {
+                        ElMessage.error(res.data.msg);
+                    }
+                } else {
+                    await axios.post(`http://localhost:8081/api/email/info/send?currentUsername=${currentAdmin.value}`, mailForm.value);
+                    ElMessage.success('已发送'); writeVisible.value = false;
+                }
+            };
+
+            // ====== 草稿箱相关方法 ======
+            const saveDraft = async () => {
+                if (!mailForm.value.recipient && !mailForm.value.subject && !mailForm.value.content) {
+                    ElMessage.warning('请输入至少一项内容'); return;
+                }
+                try {
+                    const res = await axios.post(`http://localhost:8081/api/email/info/draft?currentUsername=${currentAdmin.value}`, mailForm.value);
+                    if (res.data.code === 200) {
+                        ElMessage.success('草稿已保存');
+                        writeVisible.value = false;
+                        if (activeMenu.value === 'draft') goMail('draft');
+                    } else {
+                        ElMessage.error(res.data.msg);
+                    }
+                } catch (e) { ElMessage.error('保存草稿失败'); }
+            };
+
+            const sendDraft = async (id) => {
+                try {
+                    await ElMessageBox.confirm('确定发送此草稿？', '提示', { type: 'info' });
+                    const res = await axios.post(`http://localhost:8081/api/email/info/send-draft/${id}?currentUsername=${currentAdmin.value}`);
+                    if (res.data.code === 200) {
+                        ElMessage.success('草稿已发送');
+                        goMail('draft');
+                        loadStats();
+                    } else {
+                        ElMessage.error(res.data.msg);
+                    }
+                } catch (e) { /* 取消操作 */ }
+            };
+
+            const deleteDraft = async (id) => {
+                try {
+                    await ElMessageBox.confirm('确定删除此草稿？', '提示', { type: 'warning' });
+                    await axios.delete(`http://localhost:8081/api/email/info/delete/${id}`);
+                    ElMessage.success('草稿已删除');
+                    goMail('draft');
+                } catch (e) { /* 取消操作 */ }
+            };
+
+            const editDraft = (row) => {
+                mailForm.value = {
+                    id: row.id,
+                    recipient: row.recipient || '',
+                    subject: row.subject || '',
+                    content: row.content || ''
+                };
+                writeVisible.value = true;
             };
 
             // ====== 新增：IMAP 同步邮件方法 ======
@@ -776,7 +905,7 @@
                 syncResult.value = '';
                 try {
                     const folder = activeMenu.value;
-                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&limit=100&currentUsername=${currentAdmin.value}`);
+                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`);
                     if (res.data.code === 200) {
                         syncResult.value = res.data.msg;
                         ElMessage.success(res.data.msg);
@@ -796,6 +925,16 @@
 
             const formatTime = (t) => t ? t.replace('T', ' ').substring(5, 16) : '';
 
+            // 解析 "Name <email>" 格式，返回 {name, email}
+            const parseAddress = (addr) => {
+                if (!addr || addr === '未知') return { name: '未知', email: '' };
+                const match = addr.match(/^(.+?)\s*<(.+?)>$/);
+                if (match) return { name: match[1].trim(), email: match[2].trim() };
+                // 如果包含 @ 则是纯邮箱
+                if (addr.includes('@')) return { name: '', email: addr.trim() };
+                return { name: addr.trim(), email: '' };
+            };
+
             onMounted(() => {
                 updateClock();
                 setInterval(updateClock, 1000);
@@ -813,8 +952,9 @@
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout, goTodo,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
-                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, addTodo, deleteTodo, toggleTodoStatus,
-                submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile
+                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, addTodo, deleteTodo, toggleTodoStatus,
+                submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
+                saveDraft, sendDraft, deleteDraft, editDraft
             };
         }
     });

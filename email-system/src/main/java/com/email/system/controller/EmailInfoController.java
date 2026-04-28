@@ -64,6 +64,10 @@ public class EmailInfoController {
                     wrapper.eq(EmailInfo::getIsStar, 1);
                 } else if ("sent".equals(folder)) {
                     wrapper.eq(EmailInfo::getType, 1);
+                } else if ("inbox".equals(folder)) {
+                    wrapper.eq(EmailInfo::getType, 0);
+                } else if ("draft".equals(folder)) {
+                    wrapper.eq(EmailInfo::getType, 2);
                 }
             }
 
@@ -254,7 +258,7 @@ public class EmailInfoController {
     }
 
     /**
-     * IMAP 异步同步邮件（收件箱/发件箱），后台执行不阻塞前端
+     * IMAP 同步邮件（收件箱/发件箱），同步阻塞等待完成
      */
     @PostMapping("/sync")
     public Map<String, Object> syncEmails(@RequestParam(defaultValue = "inbox") String folder,
@@ -268,12 +272,112 @@ public class EmailInfoController {
                 result.put("msg", "请先绑定邮箱和授权码");
                 return result;
             }
-            emailInfoService.syncEmailsAsync(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
-            result.put("code", 200);
-            result.put("msg", "后台正在同步中，请稍后刷新查看");
+            result = emailInfoService.syncEmails(user.getId(), user.getEmail(), user.getEmailAuthCode(), folder);
         } catch (Exception e) {
             result.put("code", 500);
             result.put("msg", "同步异常: " + e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 保存草稿
+     */
+    @PostMapping("/draft")
+    public Map<String, Object> saveDraft(@RequestBody EmailInfo emailInfo, @RequestParam String currentUsername) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            SysUser user = sysUserService.getOne(
+                    new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, currentUsername));
+            if (user == null) {
+                result.put("code", 401);
+                result.put("msg", "用户未登录");
+                return result;
+            }
+            emailInfo.setUserId(user.getId());
+            emailInfo.setType(2);
+            emailInfo.setStatus(0);
+            emailInfo.setIsDelete(0);
+            emailInfo.setSendTime(LocalDateTime.now());
+            if (emailInfo.getSender() == null || emailInfo.getSender().isEmpty()) {
+                emailInfo.setSender(user.getEmail());
+            }
+            emailInfoService.save(emailInfo);
+            result.put("code", 200);
+            result.put("msg", "草稿已保存");
+        } catch (Exception e) {
+            result.put("code", 500);
+            result.put("msg", "保存草稿失败: " + e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 发送草稿：将草稿转为正式邮件并发送
+     */
+    @PostMapping("/send-draft/{id}")
+    public Map<String, Object> sendDraft(@PathVariable Long id, @RequestParam String currentUsername) {
+        Map<String, Object> result = new HashMap<>();
+        SysUser user = null;
+        try {
+            user = sysUserService.getOne(
+                    new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, currentUsername));
+            if (user == null || user.getEmail() == null || user.getEmailAuthCode() == null) {
+                result.put("code", 403);
+                result.put("msg", "请先绑定邮箱和授权码");
+                return result;
+            }
+
+            EmailInfo draft = emailInfoService.getById(id);
+            if (draft == null || draft.getType() != 2) {
+                result.put("code", 404);
+                result.put("msg", "草稿不存在");
+                return result;
+            }
+
+            // 获取或创建发送器
+            JavaMailSenderImpl customSender = senderCache.get(user.getEmail());
+            if (customSender == null) {
+                String host = user.getEmail().toLowerCase().endsWith("@163.com") ? "smtp.163.com" : "smtp.qq.com";
+                customSender = new JavaMailSenderImpl();
+                customSender.setHost(host);
+                customSender.setPort(465);
+                customSender.setUsername(user.getEmail());
+                customSender.setPassword(user.getEmailAuthCode());
+                customSender.setDefaultEncoding("UTF-8");
+                Properties props = customSender.getJavaMailProperties();
+                props.put("mail.smtp.auth", "true");
+                props.put("mail.smtp.ssl.enable", "true");
+                props.put("mail.smtp.socketFactory.port", "465");
+                props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
+                props.put("mail.smtp.ssl.protocols", "TLSv1.2");
+                props.put("mail.smtp.connectiontimeout", "5000");
+                props.put("mail.smtp.timeout", "10000");
+                props.put("mail.smtp.writetimeout", "10000");
+                senderCache.put(user.getEmail(), customSender);
+            }
+
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(user.getEmail());
+            message.setTo(draft.getRecipient());
+            message.setSubject(draft.getSubject());
+            message.setText(draft.getContent());
+
+            // 将草稿转为正式发送邮件
+            draft.setType(1);
+            draft.setSender(user.getEmail());
+            draft.setSendTime(LocalDateTime.now());
+            draft.setStatus(1);
+            emailInfoService.updateById(draft);
+
+            emailInfoService.sendEmailAsync(customSender, message, user.getEmail());
+
+            result.put("code", 200);
+            result.put("msg", "草稿已发送");
+        } catch (Exception e) {
+            if (user != null) senderCache.remove(user.getEmail());
+            result.put("code", 500);
+            result.put("msg", "发送草稿失败: " + e.getMessage());
         }
         return result;
     }

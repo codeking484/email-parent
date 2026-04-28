@@ -141,11 +141,10 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
     // ==================== 以下为新增：IMAP 同步邮件功能 ====================
 
-    @Async
     @Override
-    public void syncEmailsAsync(Long userId, String userEmail, String emailAuthCode, String folder) {
+    public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
+        Map<String, Object> result = new HashMap<>();
         try {
-            // 1. 根据邮箱后缀匹配 IMAP 服务器
             String emailLower = userEmail.toLowerCase();
             String imapHost;
             if (emailLower.endsWith("@163.com") || emailLower.endsWith("@126.com")) {
@@ -153,22 +152,20 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             } else if (emailLower.endsWith("@qq.com") || emailLower.endsWith("@foxmail.com")) {
                 imapHost = "imap.qq.com";
             } else {
-                System.err.println("IMAP后台同步失败：暂不支持该邮箱后缀 " + userEmail);
-                return;
+                result.put("code", 400);
+                result.put("msg", "暂不支持该邮箱后缀: " + userEmail);
+                return result;
             }
 
-            // 2. 创建 IMAP SSL 会话
             Properties props = new Properties();
             props.put("mail.imap.ssl.enable", "true");
             props.put("mail.imap.connectiontimeout", "10000");
             props.put("mail.imap.timeout", "15000");
             Session session = Session.getInstance(props, null);
 
-            // 3. 连接邮箱服务器
             Store store = session.getStore("imaps");
             store.connect(imapHost, 993, userEmail, emailAuthCode);
 
-            // 4. 打开对应文件夹
             String folderName;
             if ("inbox".equals(folder)) {
                 folderName = "INBOX";
@@ -182,26 +179,30 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     }
                 }
                 if (folderName == null) {
-                    System.err.println("IMAP后台同步失败：未找到发件箱文件夹");
+                    result.put("code", 404);
+                    result.put("msg", "未找到发件箱文件夹");
                     store.close();
-                    return;
+                    return result;
                 }
             } else {
-                System.err.println("IMAP后台同步失败：不支持的同步文件夹类型 " + folder);
+                result.put("code", 400);
+                result.put("msg", "不支持的同步文件夹类型: " + folder);
                 store.close();
-                return;
+                return result;
             }
 
             Folder mailFolder = store.getFolder(folderName);
             mailFolder.open(Folder.READ_ONLY);
 
-            // 5. 每次仅拉取最新 30 条邮件
             int totalMessages = mailFolder.getMessageCount();
             if (totalMessages == 0) {
-                System.out.println("IMAP后台同步：文件夹 " + folderName + " 为空，无需同步");
                 mailFolder.close(false);
                 store.close();
-                return;
+                result.put("code", 200);
+                result.put("msg", "文件夹 " + folderName + " 为空，无需同步");
+                result.put("total", 0);
+                result.put("newCount", 0);
+                return result;
             }
 
             int fetchLimit = 30;
@@ -212,11 +213,9 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             fp.add(FetchProfile.Item.CONTENT_INFO);
             mailFolder.fetch(messages, fp);
 
-            // 6. 遍历并去重入库
             int newCount = 0;
             List<EmailInfo> toSave = new ArrayList<>();
 
-            // 先收集所有 messageId 做批量去重查询
             Set<String> existingIds = new HashSet<>();
             List<String> messageIdList = new ArrayList<>();
             for (Message msg : messages) {
@@ -238,7 +237,6 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
             for (Message msg : messages) {
                 String msgId = getHeader(msg, "Message-ID");
-                // 去重
                 if (msgId != null && existingIds.contains(msgId)) continue;
 
                 EmailInfo emailInfo = new EmailInfo();
@@ -263,7 +261,6 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 newCount++;
             }
 
-            // 7. 批量入库
             if (!toSave.isEmpty()) {
                 this.saveBatch(toSave);
             }
@@ -271,15 +268,24 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             mailFolder.close(false);
             store.close();
 
-            System.out.println(String.format("IMAP后台同步完成 [%s]：共处理 %d 封，新增 %d 封", folderName, messages.length, newCount));
+            result.put("code", 200);
+            result.put("msg", String.format("同步完成 [%s]：共处理 %d 封，新增 %d 封", folderName, messages.length, newCount));
+            result.put("total", messages.length);
+            result.put("newCount", newCount);
+            return result;
 
         } catch (AuthenticationFailedException e) {
-            System.err.println("IMAP后台同步失败：邮箱授权码验证失败 " + userEmail);
+            result.put("code", 401);
+            result.put("msg", "邮箱授权码验证失败，请检查授权码是否正确");
+            return result;
         } catch (FolderNotFoundException e) {
-            System.err.println("IMAP后台同步失败：未找到指定文件夹 " + userEmail);
+            result.put("code", 404);
+            result.put("msg", "未找到指定文件夹");
+            return result;
         } catch (Exception e) {
-            System.err.println("IMAP后台同步失败: " + e.getMessage());
-            e.printStackTrace();
+            result.put("code", 500);
+            result.put("msg", "同步失败: " + e.getMessage());
+            return result;
         }
     }
 

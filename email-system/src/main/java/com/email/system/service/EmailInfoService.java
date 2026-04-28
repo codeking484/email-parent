@@ -23,11 +23,12 @@ public interface EmailInfoService extends IService<EmailInfo> {
     String generateSmartReply(EmailInfo mail);
     void sendEmailAsync(JavaMailSenderImpl sender, SimpleMailMessage message, String userEmail);
     /**
-     * IMAP 异步同步邮件（收件箱/发件箱），后台执行不阻塞请求线程
+     * IMAP 同步邮件（收件箱/发件箱），同步阻塞等待完成
      * @param userId 用户ID
      * @param userEmail 用户邮箱
      * @param emailAuthCode 授权码
      * @param folder inbox 或 sent
+     * @return 同步结果
      */
-    void syncEmailsAsync(Long userId, String userEmail, String emailAuthCode, String folder);
+    Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder);
 }
