@@ -45,52 +45,27 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         return this.page(page);
     }
 
-    /**
-     * 核心功能：基于大语言模型（LLM）与 RAG 的上下文感知回复生成
-     */
     @Override
     public String generateSmartReply(EmailInfo mail) {
         if (mail == null) return "暂无邮件内容可供解析";
 
-        // 1. 结构化邮件上下文及数据清洗
         String sender = (mail.getSender() != null) ? mail.getSender() : "未知发件人";
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
-        String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ") : "无正文内容";
+        String content = (mail.getContent() != null) ? mail.getContent().trim() : "无正文内容";
+        if (content.length() > 1000) content = content.substring(0, 1000);
 
-        // 2. RAG 检索（截断query + 3条结果 + 3秒超时）
-        StringBuilder referenceContext = new StringBuilder();
-        try {
-            String shortContent = content.length() > 300 ? content.substring(0, 300) : content;
-            List<EmbeddingMatch<TextSegment>> relevantMails = vectorStoreUtils.searchSimilar(shortContent, 3);
-            if (relevantMails != null && !relevantMails.isEmpty()) {
-                for (EmbeddingMatch<TextSegment> match : relevantMails) {
-                    referenceContext.append(match.embedded().text()).append("\n");
-                }
-            } else {
-                referenceContext.append("无相关档案");
-            }
-        } catch (Exception e) {
-            referenceContext.append("无相关档案");
-        }
+        String prompt = "你是企业行政助理，请拟稿回复邮件。发件人:" + sender
+                + " | 主题:" + subject + " | 正文:" + content
+                + " 规则:1.查询类全量列出用顿号连接 2.通知类确认收到 3.邀约类感谢参加 4.日常类专业回复。"
+                + "以'您好：'开头,'期待您的回复！管理员'结尾。";
 
-        String prompt = String.format(
-                "你是企业行政助理。根据以下信息拟稿回复邮件。\n" +
-                        "发件人:%s | 主题:%s | 正文:%s\n" +
-                        "参考资料:%s\n" +
-                        "规则:1.商品查询类-全量列出所有选项用顿号连接成段,用中文名不用代码 2.通知类-确认收到 3.邀约类-感谢并参加 4.日常类-专业回复。" +
-                        "禁止输出AI身份废话。格式:以'您好：'开头,'期待您的回复！管理员'结尾。",
-                sender, subject, content, referenceContext.toString()
-        );
         try {
             String aiResult = aiEngineUtils.callAi(prompt);
-            if (aiResult == null || aiResult.isEmpty() || aiResult.contains("错误") || aiResult.contains("超时")) {
-                throw new RuntimeException("AI Result Invalid");
-            }
-            return aiResult;
+            if (aiResult != null && !aiResult.isEmpty()) return aiResult;
         } catch (Exception e) {
-            System.err.println("SmartMail AI 生成失败，触发业务降级方案: " + e.getMessage());
-            return "您的邮件已收悉。我会尽快详细阅读并给您正式反馈。祝工作顺利！";
+            System.err.println("AI生成异常: " + e.getMessage());
         }
+        return "您的邮件已收悉。我会尽快详细阅读并给您正式反馈。祝工作顺利！";
     }
 
     // ==================== 异步发信 ====================

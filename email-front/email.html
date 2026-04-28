@@ -576,10 +576,14 @@
             <div v-if="viewMode === 'contact'" class="table-wrap">
                 <div style="margin-bottom: 20px; display:flex; gap:10px;">
                     <el-button type="success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
-                    <el-button type="primary" icon="promotion" @click="groupSend" :disabled="selectedContacts.length === 0">群发邮件 ({{selectedContacts.length}})</el-button>
+                    <el-button type="primary" icon="promotion" @click="groupSend" :disabled="checkedContactIds.size === 0">群发邮件 ({{checkedContactIds.size}})</el-button>
                 </div>
-                <el-table :data="contactList" table-layout="fixed" @selection-change="handleContactSelection">
-                    <el-table-column type="selection" width="55" />
+                <el-table :data="contactList" table-layout="fixed">
+                    <el-table-column label="选择" width="65" align="center">
+                        <template #default="scope">
+                            <el-checkbox :model-value="checkedContactIds.has(scope.row.id)" @change="(val) => toggleContactCheck(scope.row, val)" />
+                        </template>
+                    </el-table-column>
                     <el-table-column prop="name" label="姓名" width="200"></el-table-column>
                     <el-table-column prop="email" label="邮箱地址"></el-table-column>
                     <el-table-column prop="remark" label="分类备注"></el-table-column>
@@ -826,7 +830,7 @@
 </div>
 
 <script>
-    const { createApp, ref, onMounted } = Vue;
+    const { createApp, ref, reactive, onMounted } = Vue;
     const { ElMessage, ElMessageBox, ElLoading } = ElementPlus;
 
     const app = createApp({
@@ -836,7 +840,7 @@
             const currentPageTitle = ref('系统控制中心');
             const emailList = ref([]);
             const contactList = ref([]);
-            const selectedContacts = ref([]);
+            const checkedContactIds = reactive(new Set());
             const stats = ref({ unread: 0, stars: 0, sent: 0, total: 0 });
             const writeVisible = ref(false);
             const mailForm = ref({ recipient: '', subject: '', content: '' });
@@ -1122,13 +1126,15 @@
                 fetchNotices();
             };
 
-            const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; currentPageTitle.value = '通讯录管理'; selectedContacts.value = []; fetchContacts(); };
+            const goContact = () => { viewMode.value = 'contact'; activeMenu.value = 'contact'; currentPageTitle.value = '通讯录管理'; checkedContactIds.clear(); fetchContacts(); };
 
-            const handleContactSelection = (rows) => { selectedContacts.value = rows; };
+            const toggleContactCheck = (row, checked) => {
+                if (checked) checkedContactIds.add(row.id); else checkedContactIds.delete(row.id);
+            };
 
             const groupSend = () => {
-                if (selectedContacts.value.length === 0) { ElMessage.warning('请先选择收件人'); return; }
-                const emails = selectedContacts.value.map(c => c.email).join(',');
+                if (checkedContactIds.size === 0) { ElMessage.warning('请先勾选收件人'); return; }
+                const emails = contactList.value.filter(c => checkedContactIds.has(c.id)).map(c => c.email).join(',');
                 mailForm.value = { id: null, recipient: emails, subject: '', content: '' };
                 attachList.value = [];
                 writeVisible.value = true;
@@ -1143,23 +1149,6 @@
                 currentPageTitle.value = titles[folder] || '邮件列表';
                 const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
                 emailList.value = res.data.data;
-                // 收件箱/发件箱进入时自动后台同步
-                if (folder === 'inbox' || folder === 'sent') {
-                    autoSync(folder);
-                }
-            };
-
-            // 后台自动同步：进入页面时静默同步，不阻塞UI
-            const autoSync = async (folder) => {
-                try {
-                    const res = await axios.post(`http://localhost:8081/api/email/info/sync?folder=${folder}&currentUsername=${currentAdmin.value}`);
-                    if (res.data.code === 200 && res.data.newCount > 0) {
-                        syncResult.value = `新增 ${res.data.newCount} 封`;
-                        const listRes = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
-                        emailList.value = listRes.data.data;
-                        loadStats();
-                    }
-                } catch (e) { /* 静默失败 */ }
             };
 
             // 手动同步按钮：带loading状态，展示完整结果
@@ -1353,7 +1342,7 @@
                 todoList, currentTime, currentDateStr, currentDay, clockProgress, greeting, contactVisible, contactForm,
                 detailVisible, currentMail, openDetail,
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
-                syncLoading, syncResult, autoSync, manualSync,
+                syncLoading, syncResult, manualSync,
                 contactEditVisible, contactEditForm, profileForm,
 
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
@@ -1364,7 +1353,7 @@
                 editingTodoId, editTodoText, startEditTodo, saveEditTodo,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
                 saveDraft, sendDraft, deleteDraft, editDraft,
-                selectedContacts, handleContactSelection, groupSend
+                checkedContactIds, toggleContactCheck, groupSend
             };
         }
     });
