@@ -26,12 +26,11 @@ public interface EmailInfoService extends IService<EmailInfo> {
     void sendEmailAsync(JavaMailSenderImpl sender, SimpleMailMessage message, String userEmail);
     void sendMimeMessageAsync(JavaMailSenderImpl sender, MimeMessage message, String userEmail);
     /**
-     * IMAP 同步邮件（收件箱/发件箱），同步阻塞等待完成，返回同步结果供前端展示
+     * IMAP 异步同步邮件（收件箱/发件箱），后台线程执行
      * @param userId 用户ID
      * @param userEmail 用户邮箱
      * @param emailAuthCode 授权码
      * @param folder inbox 或 sent
-     * @return 同步结果 (code, msg, total, newCount)
      */
-    Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder);
+    void syncEmails(Long userId, String userEmail, String emailAuthCode, String folder);
 }

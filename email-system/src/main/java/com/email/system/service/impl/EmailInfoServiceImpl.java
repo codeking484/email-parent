@@ -57,60 +57,27 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
         String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ") : "无正文内容";
 
-        // ==========================================
-        // 2. 【核心新增：RAG 检索增强段落】
-        // ==========================================
+        // 2. RAG 检索（精简至5条）
         StringBuilder referenceContext = new StringBuilder();
         try {
-            List<EmbeddingMatch<TextSegment>> relevantMails = vectorStoreUtils.searchSimilar(content, 10);
-
+            List<EmbeddingMatch<TextSegment>> relevantMails = vectorStoreUtils.searchSimilar(content, 5);
             if (relevantMails != null && !relevantMails.isEmpty()) {
                 for (int i = 0; i < relevantMails.size(); i++) {
-                    referenceContext.append(i + 1).append(". ")
-                            .append(relevantMails.get(i).embedded().text())
-                            .append("\n");
+                    referenceContext.append(relevantMails.get(i).embedded().text()).append("\n");
                 }
             } else {
-                referenceContext.append("暂无相关系统档案，请基于常识判断或告知查无此信息。");
+                referenceContext.append("无相关档案");
             }
         } catch (Exception e) {
-            System.err.println("RAG 检索失败，退回基础生成模式: " + e.getMessage());
-            referenceContext.append("暂无相关系统档案，请基于常识判断或告知查无此信息。");
+            referenceContext.append("无相关档案");
         }
 
-        System.out.println("================= 大模型即将阅读的知识库 =================");
-        System.out.println(referenceContext.toString());
-        System.out.println("========================================================");
-
         String prompt = String.format(
-                "### Role\n你是一位极其严谨的专业企业行政助理与客户服务专家。\n\n" +
-                        "### Context\n我们需要回复以下这封新收到的邮件。\n" +
-                        "- 发件人: %s\n" +
-                        "- 邮件主题: %s\n" +
-                        "- 原始正文: %s\n\n" +
-                        "### Knowledge Base (检索到的相关内部资料)\n" +
-                        "【注意】：以下是系统提供的唯一事实依据。\n" +
-                        "[%s]\n\n" +
-                        "### 🔴 Rules (意图识别与最高执行铁律)\n" +
-                        "在拟稿前，判断对方邮件的意图，并严格执行以下策略：\n" +
-                        "1. 【业务与档案查询类】：对方询问商品档案信息（如颜色、面料、尺码等）。\n" +
-                        "   - ⚠️ 反截断红线（生死指令）：当顾客询问有哪些选项时，不管知识库里有多少个，你必须将它们【一个不漏地全量输出】！绝不能使用等、以此类推进行省略。\n" +
-                        "   - 💎 专业属性应用：现在的档案数据非常规范，包含标准的中文名称（如：藏青色、100%%纯棉）以及特性说明/参数。回复时，请【直接使用中文名称】，不要向外输出内部代码（如 BLK、COT）。若顾客询问特定需求（如透气、身高175穿什么），你必须聪明地结合档案中的特性说明和参数进行专业解答与推荐。\n" +
-                        "   - 💡 强制排版策略：绝对禁止使用垂直的换行列表！列举大量选项（如颜色）时，必须把所有选项用【顿号（、）】连接起来，写成完整的一段话。\n" +
-                        "2. 【接收通知类】：对方下发通知。\n" +
-                        "   - 表达已收到并会跟进，严禁重复对方原文。\n" +
-                        "3. 【邀约请求类】：对方发送会议邀约。\n" +
-                        "   - 礼貌感谢，表达准时参加。\n" +
-                        "4. 【日常交流类】：普通工作沟通。\n" +
-                        "   - 给予专业友好的常规回复。\n\n" +
-                        "### 🚫 绝对禁忌\n" +
-                        "绝不能输出好的，为您全量输出、根据检索的商品档案等暴露你 AI 身份的后台废话。\n\n" +
-                        "### 🟢 Output Format (强制输出格式)\n" +
-                        "严格保留换行，严格按以下格式输出，不要加 Markdown 的 ``` 符号：\n\n" +
-                        "您好：\n\n" +
-                        "（此处输出你生成的回复正文。请务必用平铺的段落+顿号来展示所有选项，拒绝换行列表！）\n\n" +
-                        "期待您的回复！\n" +
-                        "管理员",
+                "你是企业行政助理。根据以下信息拟稿回复邮件。\n" +
+                        "发件人:%s | 主题:%s | 正文:%s\n" +
+                        "参考资料:%s\n" +
+                        "规则:1.商品查询类-全量列出所有选项用顿号连接成段,用中文名不用代码 2.通知类-确认收到 3.邀约类-感谢并参加 4.日常类-专业回复。" +
+                        "禁止输出AI身份废话。格式:以'您好：'开头,'期待您的回复！管理员'结尾。",
                 sender, subject, content, referenceContext.toString()
         );
         try {
@@ -158,8 +125,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
      */
     @Async
     @Override
-    public Map<String, Object> syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
-        Map<String, Object> result = new HashMap<>();
+    public void syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
         Store store = null;
         Folder mailFolder = null;
         try {
@@ -170,9 +136,8 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             } else if (emailLower.endsWith("@qq.com") || emailLower.endsWith("@foxmail.com")) {
                 imapHost = "imap.qq.com";
             } else {
-                result.put("code", 400);
-                result.put("msg", "暂不支持该邮箱后缀: " + userEmail);
-                return result;
+                System.err.println("同步失败：不支持该邮箱后缀 " + userEmail);
+                return;
             }
 
             Properties props = new Properties();
@@ -194,17 +159,15 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     if (f.exists()) { sentFolder = tryName; break; }
                 }
                 if (sentFolder == null) {
-                    result.put("code", 404);
-                    result.put("msg", "未找到发件箱文件夹");
+                    System.err.println("同步失败：未找到发件箱文件夹");
                     store.close();
-                    return result;
+                    return;
                 }
                 folderName = sentFolder;
             } else {
-                result.put("code", 400);
-                result.put("msg", "不支持的同步文件夹类型: " + folder);
+                System.err.println("同步失败：不支持的文件夹类型 " + folder);
                 store.close();
-                return result;
+                return;
             }
 
             mailFolder = store.getFolder(folderName);
@@ -212,19 +175,14 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
             int count = mailFolder.getMessageCount();
             if (count == 0) {
-                result.put("code", 200);
-                result.put("msg", "文件夹为空");
-                result.put("total", 0);
-                result.put("newCount", 0);
-                return result;
+                System.out.println("同步跳过：文件夹 " + folderName + " 为空");
+                return;
             }
 
-            // 最新 30 封，不做任何筛选
             int fetchLimit = 30;
             int start = Math.max(1, count - fetchLimit + 1);
             Message[] messages = mailFolder.getMessages(start, count);
 
-            // 单次批量预抓取元数据
             FetchProfile fp = new FetchProfile();
             fp.add(FetchProfile.Item.ENVELOPE);
             fp.add(FetchProfile.Item.FLAGS);
@@ -248,12 +206,9 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                     emailInfo.setIsStar(0);
                     emailInfo.setIsDelete(0);
                     toSave.add(emailInfo);
-                } catch (Exception ignored) {
-                    // 单封解析异常跳过，继续处理其余邮件
-                }
+                } catch (Exception ignored) {}
             }
 
-            // 覆盖式入库：删老数据（保留星标）→ 批量插入
             LambdaQueryWrapper<EmailInfo> delWrapper = new LambdaQueryWrapper<>();
             delWrapper.eq(EmailInfo::getUserId, userId)
                        .eq(EmailInfo::getType, type)
@@ -263,20 +218,12 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 this.saveBatch(toSave);
             }
 
-            result.put("code", 200);
-            result.put("msg", String.format("同步完成 [%s]：入库 %d 封", folderName, toSave.size()));
-            result.put("total", messages.length);
-            result.put("newCount", toSave.size());
-            return result;
+            System.out.println("异步同步完成 [" + folderName + "]：入库 " + toSave.size() + " 封");
 
         } catch (AuthenticationFailedException e) {
-            result.put("code", 401);
-            result.put("msg", "邮箱授权码验证失败");
-            return result;
+            System.err.println("同步失败：邮箱授权码验证失败");
         } catch (Exception e) {
-            result.put("code", 500);
-            result.put("msg", "同步异常: " + e.getMessage());
-            return result;
+            System.err.println("同步异常: " + e.getMessage());
         } finally {
             try { if (mailFolder != null) mailFolder.close(false); } catch (Exception ignored) {}
             try { if (store != null) store.close(); } catch (Exception ignored) {}
