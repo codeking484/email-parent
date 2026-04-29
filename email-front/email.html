@@ -568,8 +568,8 @@
                                     <span style="font-weight:500; color:#334155;">
                                         {{ activeMenu === 'sent' ? parseAddress(scope.row.recipient).email : parseAddress(scope.row.sender).email }}
                                     </span>
-                                    <span v-if="scope.row.isContact === 1" class="contact-tag known">已通讯录</span>
-                                    <span v-else class="contact-tag stranger">陌生邮件</span>
+                                    <span v-if="scope.row.isContact === 1" class="contact-tag known">{{ getContactNameForRow(scope.row) }}</span>
+                                    <span v-else class="contact-tag stranger">陌生人</span>
                                 </div>
                             </template>
                         </el-table-column>
@@ -1359,6 +1359,15 @@
                 return { name: addr.trim(), email: '' };
             };
 
+            // 根据邮箱查找通讯录联系人姓名
+            const getContactNameForRow = (row) => {
+                const addr = activeMenu.value === 'sent' ? (row.recipient || '') : (row.sender || '');
+                const email = parseAddress(addr).email;
+                if (!email) return '';
+                const c = contactList.value.find(c => c.email && c.email.toLowerCase().trim() === email.toLowerCase().trim());
+                return c ? c.name : email;
+            };
+
             // 清洗邮件正文用于列表预览
             const cleanContent = (c) => {
                 if (!c) return '';
@@ -1389,7 +1398,7 @@
                 goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout, goTodo,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
-                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, cleanContent, tableRowClass,
+                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, getContactNameForRow, cleanContent, tableRowClass,
                 manualReply, downloadAttachment, attachFiles, addTodo, deleteTodo, toggleTodoStatus,
                 editingTodoId, editTodoText, startEditTodo, saveEditTodo,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
