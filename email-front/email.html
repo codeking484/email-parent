@@ -314,10 +314,16 @@
             border: 1px solid #e2e8f0;
         }
         .el-table tr.row-contact > td {
-            background-color: #f8fdf9 !important;
+            background-color: #eff6ff !important;
         }
         .el-table tr.row-contact:hover > td {
-            background-color: #ecfdf5 !important;
+            background-color: #dbeafe !important;
+        }
+        .el-table tr.row-stranger > td {
+            background-color: #ffffff !important;
+        }
+        .el-table tr.row-stranger:hover > td {
+            background-color: #f8fafc !important;
         }
 
         /* 同步按钮区域样式 */
@@ -1404,7 +1410,7 @@
             const tableRowClass = ({ row }) => {
                 if (row.status === 0) return 'row-unread';
                 if (row.isContact === 1) return 'row-contact';
-                return '';
+                return 'row-stranger';
             };
 
             onMounted(() => {
