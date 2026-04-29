@@ -263,10 +263,7 @@
             border-radius: 8px;
             margin-bottom: 2px;
         }
-        .notice-item.notice-important {
-            background: #fef2f2;
-            border-left: 3px solid #dc2626;
-        }
+        .notice-item.notice-important { background: #fef2f2; }
         .notice-item:hover { background: #f8fafc; transform: translateX(2px); }
         .notice-item.notice-important:hover { background: #fee2e2; transform: translateX(2px); }
         .notice-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
@@ -1408,8 +1405,8 @@
 
             // 表格行样式：未读加粗背景
             const tableRowClass = ({ row }) => {
-                if (row.status === 0) return 'row-unread';
                 if (row.isContact === 1) return 'row-contact';
+                if (row.status === 0) return 'row-unread';
                 return 'row-stranger';
             };
 
