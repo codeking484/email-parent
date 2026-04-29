@@ -290,6 +290,33 @@
         .star-on { color: #f59e0b !important; }
         .el-tooltip__trigger:focus { outline: none; }
 
+        /* 通讯录联系人 / 陌生邮件 视觉标识 */
+        .contact-tag {
+            display: inline-block;
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+            white-space: nowrap;
+            line-height: 18px;
+        }
+        .contact-tag.known {
+            background: #dcfce7;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+        }
+        .contact-tag.stranger {
+            background: #f1f5f9;
+            color: #94a3b8;
+            border: 1px solid #e2e8f0;
+        }
+        .el-table tr.row-contact > td {
+            background-color: #f8fdf9 !important;
+        }
+        .el-table tr.row-contact:hover > td {
+            background-color: #ecfdf5 !important;
+        }
+
         /* 同步按钮区域样式 */
         .sync-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 14px 18px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0; }
         .sync-bar .el-button { font-weight: 600; }
@@ -535,11 +562,15 @@
                     </template>
                     <!-- 收件箱 / 发件箱 / 星标 / 回收站 统一列 -->
                     <template v-else>
-                        <el-table-column label="邮箱" width="220" show-overflow-tooltip>
+                        <el-table-column label="邮箱" width="280" show-overflow-tooltip>
                             <template #default="scope">
-                                <span style="font-weight:500; color:#334155;">
-                                    {{ activeMenu === 'sent' ? parseAddress(scope.row.recipient).email : parseAddress(scope.row.sender).email }}
-                                </span>
+                                <div style="display:flex; align-items:center; gap:6px;">
+                                    <span style="font-weight:500; color:#334155;">
+                                        {{ activeMenu === 'sent' ? parseAddress(scope.row.recipient).email : parseAddress(scope.row.sender).email }}
+                                    </span>
+                                    <span v-if="scope.row.isContact === 1" class="contact-tag known">已通讯录</span>
+                                    <span v-else class="contact-tag stranger">陌生邮件</span>
+                                </div>
                             </template>
                         </el-table-column>
                         <el-table-column label="邮件内容" min-width="340" show-overflow-tooltip>
@@ -1335,7 +1366,11 @@
             };
 
             // 表格行样式：未读加粗背景
-            const tableRowClass = ({ row }) => row.status === 0 ? 'row-unread' : '';
+            const tableRowClass = ({ row }) => {
+                if (row.status === 0) return 'row-unread';
+                if (row.isContact === 1) return 'row-contact';
+                return '';
+            };
 
             onMounted(() => {
                 updateClock();
