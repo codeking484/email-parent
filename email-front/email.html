@@ -226,7 +226,7 @@
         }
 
         .clock-panel {
-            background: linear-gradient(160deg, #fafbfc 0%, #f0f4f8 100%);
+            background: #ffffff;
             border-radius: 16px;
             display: flex;
             flex-direction: column;
@@ -493,7 +493,7 @@
                             <el-button type="primary" link size="small" @click="goNotice">更多 <el-icon><arrow-right /></el-icon></el-button>
                         </h4>
                         <el-scrollbar style="flex: 1;">
-                            <div v-for="notice in noticeList.slice(0, 4)" :key="notice.id" class="notice-item" :class="{ 'notice-important': notice.importance === 1 }" @click="openNoticeDetail(notice)">
+                            <div v-for="notice in noticeList" :key="notice.id" class="notice-item" :class="{ 'notice-important': notice.importance === 1 }" @click="openNoticeDetail(notice)">
                                 <div class="notice-title" :class="{ 'important-title': notice.importance === 1 }">
                                     <span v-if="notice.isActive === 1" class="notice-tag" style="background:#dcfce7; color:#16a34a;">已发布</span>
                                     <span v-else class="notice-tag" style="background:#f1f5f9; color:#64748b;">草稿</span>
