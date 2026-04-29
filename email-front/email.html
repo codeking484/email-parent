@@ -207,11 +207,11 @@
             border: 1px solid var(--sm-border);
         }
 
-        .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-bottom: 20px; height: 320px; flex-shrink: 0; }
-        .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; flex: 1; min-height: 220px; margin-bottom: 6px; }
+        .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-bottom: 20px; height: 300px; flex-shrink: 0; }
+        .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; height: 240px; flex-shrink: 0; margin-top: 6px; margin-bottom: 6px; }
 
         .clock-panel {
-            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+            background: #ffffff;
             border-radius: var(--sm-radius);
             display: flex;
             flex-direction: column;
@@ -245,13 +245,6 @@
             color: #64748b;
             font-weight: 500;
             letter-spacing: 0.5px;
-        }
-        .clock-panel::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, #6366f1, #8b5cf6, #a78bfa);
         }
         .clock-tag {
             font-size: 11px;
