@@ -145,10 +145,10 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    // ==================== IMAP 覆盖式同步邮件功能 ====================
+    // ==================== IMAP 增量同步邮件功能 ====================
 
     /**
-     * 覆盖式 IMAP 邮件同步：拉取最新30封 → 不清洗不过滤 → 覆盖入库
+     * 增量式 IMAP 邮件同步：拉取最新30封 → 按MessageId去重 → 仅新增未入库邮件
      */
     @Async
     @Override
@@ -169,8 +169,11 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
             Properties props = new Properties();
             props.put("mail.imap.ssl.enable", "true");
-            props.put("mail.imap.connectiontimeout", "8000");
-            props.put("mail.imap.timeout", "12000");
+            props.put("mail.imap.ssl.protocols", "TLSv1.2");
+            props.put("mail.imap.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
+            props.put("mail.imap.socketFactory.fallback", "false");
+            props.put("mail.imap.connectiontimeout", "10000");
+            props.put("mail.imap.timeout", "15000");
             Session session = Session.getInstance(props, null);
 
             store = session.getStore("imaps");
@@ -181,7 +184,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 folderName = "INBOX";
             } else if ("sent".equals(folder)) {
                 String sentFolder = null;
-                for (String tryName : new String[]{"Sent Messages", "已发送", "Sent", "INBOX.Sent", "Sent Items"}) {
+                for (String tryName : new String[]{"Sent Messages", "已发送邮件", "已发送", "Sent", "INBOX.Sent", "Sent Items"}) {
                     Folder f = store.getFolder(tryName);
                     if (f.exists()) { sentFolder = tryName; break; }
                 }
@@ -236,16 +239,25 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
                 } catch (Exception ignored) {}
             }
 
-            LambdaQueryWrapper<EmailInfo> delWrapper = new LambdaQueryWrapper<>();
-            delWrapper.eq(EmailInfo::getUserId, userId)
-                       .eq(EmailInfo::getType, type)
-                       .ne(EmailInfo::getIsStar, 1);
-            this.remove(delWrapper);
-            if (!toSave.isEmpty()) {
-                this.saveBatch(toSave);
+            int newCount = 0;
+            for (EmailInfo emailInfo : toSave) {
+                String msgId = emailInfo.getMessageId();
+                if (msgId != null && !msgId.isEmpty()) {
+                    long exists = this.count(new LambdaQueryWrapper<EmailInfo>()
+                            .eq(EmailInfo::getUserId, userId)
+                            .eq(EmailInfo::getType, type)
+                            .eq(EmailInfo::getMessageId, msgId));
+                    if (exists == 0) {
+                        this.save(emailInfo);
+                        newCount++;
+                    }
+                } else {
+                    this.save(emailInfo);
+                    newCount++;
+                }
             }
 
-            System.out.println("异步同步完成 [" + folderName + "]：入库 " + toSave.size() + " 封");
+            System.out.println("异步同步完成 [" + folderName + "]：新增 " + newCount + " 封（共扫描 " + toSave.size() + " 封）");
 
         } catch (AuthenticationFailedException e) {
             System.err.println("同步失败：邮箱授权码验证失败");

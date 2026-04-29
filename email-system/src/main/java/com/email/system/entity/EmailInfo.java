@@ -51,4 +51,7 @@ public class EmailInfo {
      * 邮件唯一标识 (IMAP Message-ID, 用于同步去重)
      */
     private String messageId;
+
+    @TableField(exist = false)
+    private Integer isContact;
 }

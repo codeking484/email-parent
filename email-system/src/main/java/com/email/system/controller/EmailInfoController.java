@@ -1,8 +1,10 @@
 package com.email.system.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.email.system.entity.EmailContact;
 import com.email.system.entity.EmailInfo;
 import com.email.system.entity.SysUser;
+import com.email.system.service.EmailContactService;
 import com.email.system.service.EmailInfoService;
 import com.email.system.service.SysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +28,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/email/info")
@@ -38,6 +44,9 @@ public class EmailInfoController {
 
     @Autowired
     private SysUserService sysUserService;
+
+    @Autowired
+    private EmailContactService emailContactService;
 
     @Autowired
     private JavaMailSender mailSender;
@@ -83,6 +92,17 @@ public class EmailInfoController {
 
             wrapper.orderByDesc(EmailInfo::getSendTime);
             List<EmailInfo> list = emailInfoService.list(wrapper);
+
+            // 标记通讯录联系人：收件箱取发件人，发件箱取收件人
+            Set<String> contactEmails = emailContactService.list(
+                    new LambdaQueryWrapper<EmailContact>().eq(EmailContact::getUserId, user.getId())
+            ).stream().map(c -> c.getEmail().toLowerCase().trim()).collect(Collectors.toSet());
+            for (EmailInfo email : list) {
+                String target = "sent".equals(folder) ? email.getRecipient() : email.getSender();
+                String extracted = extractEmail(target);
+                email.setIsContact(extracted != null && contactEmails.contains(extracted.toLowerCase().trim()) ? 1 : 0);
+            }
+
             result.put("code", 200);
             result.put("data", list);
         } catch (Exception e) {
@@ -483,5 +503,18 @@ public class EmailInfoController {
             result.put("msg", "发送草稿失败: " + e.getMessage());
         }
         return result;
+    }
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("<([^>]+@[^>]+)>");
+
+    /**
+     * 从 "姓名 <email@domain>" 格式中提取纯邮箱地址，若已是纯邮箱则直接返回
+     */
+    private String extractEmail(String address) {
+        if (address == null || address.isEmpty()) return null;
+        Matcher m = EMAIL_PATTERN.matcher(address);
+        if (m.find()) return m.group(1);
+        if (address.contains("@")) return address.trim();
+        return null;
     }
 }
