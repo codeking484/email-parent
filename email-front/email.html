@@ -267,6 +267,9 @@
         .notice-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
         .notice-time { font-size: 11px; color: #94a3b8; }
         .notice-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: normal;}
+        .notice-important-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; background:#fef2f2; color:#dc2626; font-weight:600; }
+        .notice-normal-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; background:#f1f5f9; color:#64748b; }
+        .el-table .row-important { background: #fef2f2 !important; }
 
         .todo-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
         .todo-text-done { text-decoration: line-through; color: #94a3b8; opacity: 0.6; }
@@ -467,6 +470,7 @@
                         <el-scrollbar style="flex: 1;">
                             <div v-for="notice in noticeList.slice(0, 4)" :key="notice.id" class="notice-item" @click="openNoticeDetail(notice)">
                                 <div class="notice-title">
+                                    <span v-if="notice.importance === 1" class="notice-important-tag">重要</span>
                                     <span v-if="notice.isActive === 1" class="notice-tag" style="background:#dcfce7; color:#16a34a;">已发布</span>
                                     <span v-else class="notice-tag" style="background:#f1f5f9; color:#64748b;">草稿</span>
                                     {{ notice.title }}
@@ -643,10 +647,11 @@
                 <div style="margin-bottom: 20px;">
                     <el-button type="primary" icon="plus" @click="openNoticeEdit()" v-if="currentAdmin === 'admin'">发布新通知</el-button>
                 </div>
-                <el-table :data="noticeList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed">
+                <el-table :data="noticeList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="noticeRowClass">
                     <el-table-column prop="title" label="通知标题" min-width="250">
                         <template #default="scope">
                             <span class="mail-subject" style="font-weight: 600;" @click="openNoticeDetail(scope.row)">
+                                <span v-if="scope.row.importance === 1" class="notice-important-tag">重要</span>
                                 {{scope.row.title}}
                             </span>
                         </template>
@@ -839,7 +844,10 @@
 
     <el-dialog v-model="noticeDetailVisible" title="官方通知文件" width="600px">
         <div v-if="currentNotice" style="padding: 10px 0;">
-            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; color: #1e293b; text-align: center;">{{ currentNotice.title }}</h2>
+            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; color: #1e293b; text-align: center;">
+                <span v-if="currentNotice.importance === 1" style="background:#fef2f2; color:#dc2626; font-size:12px; padding:2px 8px; border-radius:4px; margin-right:8px;">重要</span>
+                {{ currentNotice.title }}
+            </h2>
             <div style="text-align: center; padding-bottom: 15px; border-bottom: 1px dashed #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #64748b;">
                 发布时间：{{ formatTime(currentNotice.createTime) }}
             </div>
@@ -860,6 +868,9 @@
             </el-form-item>
             <el-form-item label="发布状态">
                 <el-switch v-model="noticeForm.isActive" :active-value="1" :inactive-value="0" active-text="立即发布 (热更新至AI大脑)" inactive-text="存为草稿" />
+            </el-form-item>
+            <el-form-item label="重要程度">
+                <el-switch v-model="noticeForm.importance" :active-value="1" :inactive-value="0" active-text="重要通知（置顶标红）" inactive-text="普通通知" />
             </el-form-item>
         </el-form>
         <template #footer>
@@ -902,7 +913,7 @@
             const noticeDetailVisible = ref(false);
             const noticeEditVisible = ref(false);
             const currentNotice = ref({});
-            const noticeForm = ref({ id: null, title: '', content: '', isActive: 1 });
+            const noticeForm = ref({ id: null, title: '', content: '', isActive: 1, importance: 0 });
 
             // ====== 新增：同步相关状态 ======
             const syncLoading = ref(false);
@@ -922,6 +933,11 @@
                 fetchNotices();
             };
 
+            const noticeRowClass = ({ row }) => {
+                if (row.importance === 1) return 'row-important';
+                return '';
+            };
+
             const openNoticeDetail = (notice) => {
                 currentNotice.value = notice;
                 noticeDetailVisible.value = true;
@@ -931,7 +947,7 @@
                 if (notice) {
                     noticeForm.value = { ...notice };
                 } else {
-                    noticeForm.value = { id: null, title: '', content: '', isActive: 1 };
+                    noticeForm.value = { id: null, title: '', content: '', isActive: 1, importance: 0 };
                 }
                 noticeEditVisible.value = true;
             };
@@ -1405,7 +1421,7 @@
                 syncLoading, syncResult, manualSync,
                 contactEditVisible, contactEditForm, profileForm,
 
-                goNotice, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
+                goNotice, noticeRowClass, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout, goTodo,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
                 toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, getContactNameForRow, cleanContent, tableRowClass,

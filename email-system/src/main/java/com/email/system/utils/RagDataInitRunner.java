@@ -33,10 +33,21 @@ public class RagDataInitRunner implements ApplicationRunner {
         System.out.println("====== 开始加载 RAG 知识库 ======");
 
 
-        // 1. 加载企业通知
-        loadNotices();
+        // 1. 种子示例通知（首次启动自动创建）
+        try {
+            seedSampleNotices();
+        } catch (Exception e) {
+            System.err.println("种子通知加载失败（可能缺少 importance 列，请执行 SQL 迁移）: " + e.getMessage());
+        }
 
-        // 2. 加载本地 CSV 商品档案数据
+        // 2. 加载企业通知
+        try {
+            loadNotices();
+        } catch (Exception e) {
+            System.err.println("企业通知加载失败（可能缺少 importance 列）: " + e.getMessage());
+        }
+
+        // 3. 加载本地 CSV 商品档案数据
         System.out.println("--- 正在加载商品档案 CSV 数据 ---");
         loadLocalCsv("cloth_category.csv", "服装分类");
         loadLocalCsv("color.csv", "颜色字典");
@@ -61,6 +72,53 @@ public class RagDataInitRunner implements ApplicationRunner {
             }
         }
         System.out.println("成功加载 " + count + " 封历史邮件风格数据");
+    }
+
+    /**
+     * 首次启动自动创建示例企业通知（按标题去重，避免重复插入）
+     */
+    private void seedSampleNotices() {
+        Long count = sysNoticeMapper.selectCount(null);
+        if (count != null && count >= 5) {
+            System.out.println("通知表已有 " + count + " 条数据，跳过种子");
+            return;
+        }
+        System.out.println("--- 种子示例企业通知 ---");
+        String[][] samples = {
+            {"五一劳动节放假安排通知",
+             "根据国家法定节假日规定，5月1日（周四）至5月5日（周一）放假调休，共5天。4月27日（周日）正常上班。\n请各部门提前做好工作安排，放假前关闭电源、门窗，确保安全。预祝大家节日愉快！",
+             "1", "1"},
+            {"服务器安全维护紧急公告",
+             "兹定于2025年5月3日凌晨2:00-6:00进行核心服务器安全补丁升级与数据备份，届时OA系统、邮件系统将暂停服务。\n请各部门提前保存工作文档，避免数据丢失。如有疑问请联系IT运维部。",
+             "1", "1"},
+            {"消防安全演练通知",
+             "公司定于2025年4月28日下午15:00开展全员消防应急疏散演练。届时将拉响消防警报，请全体员工听到警报后沿疏散通道有序撤离至一楼广场集合点。\n请各部门安全员提前确认疏散路线，确保演练安全有序。",
+             "1", "1"},
+            {"2025年一季度经营分析会议通知",
+             "定于2025年4月15日（周二）上午9:00在总部三楼大会议室召开一季度经营分析会。\n会议议题：各部门一季度工作总结、二季度目标计划、重点项目进度汇报。请各部门负责人提前准备汇报材料并准时参加。",
+             "1", "0"},
+            {"2025年度员工健康体检安排",
+             "公司将于2025年5月10日至5月20日组织全体员工年度体检。体检地点为市第一人民医院体检中心，请各部门于4月30日前将参检人员名单报送行政部。\n具体体检时间段将另行通知，请关注后续公告。",
+             "1", "0"},
+            {"会议室预约制度更新说明",
+             "为进一步优化会议室使用效率，即日起会议室预约规则调整如下：\n1. 单次预约时长不超过4小时；2. 提前预约时间由3天延长至7天；3. 预约后15分钟未签到自动释放。\n请登录OA系统查看完整制度文件。",
+             "1", "0"},
+        };
+        int added = 0;
+        for (String[] s : samples) {
+            SysNotice check = sysNoticeMapper.selectOne(
+                new LambdaQueryWrapper<SysNotice>().eq(SysNotice::getTitle, s[0]));
+            if (check != null) continue;
+            SysNotice notice = new SysNotice();
+            notice.setTitle(s[0]);
+            notice.setContent(s[1]);
+            notice.setIsActive(Integer.valueOf(s[2]));
+            notice.setImportance(Integer.valueOf(s[3]));
+            notice.setCreateTime(java.time.LocalDateTime.now().minusDays(added + 1));
+            sysNoticeMapper.insert(notice);
+            added++;
+        }
+        System.out.println("新增 " + added + " 条示例通知");
     }
 
     private void loadNotices() {

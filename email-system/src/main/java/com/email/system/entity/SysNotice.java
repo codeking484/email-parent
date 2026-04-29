@@ -20,5 +20,10 @@ public class SysNotice {
      */
     private Integer isActive;
 
+    /**
+     * 重要程度：0-普通通知, 1-重要通知（置顶标红）
+     */
+    private Integer importance;
+
     private LocalDateTime createTime;
 }

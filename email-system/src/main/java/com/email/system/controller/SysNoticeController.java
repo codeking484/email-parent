@@ -32,7 +32,8 @@ public class SysNoticeController {
         Map<String, Object> res = new HashMap<>();
         try {
             LambdaQueryWrapper<SysNotice> wrapper = new LambdaQueryWrapper<>();
-            wrapper.orderByDesc(SysNotice::getCreateTime);
+            wrapper.orderByDesc(SysNotice::getImportance)
+                   .orderByDesc(SysNotice::getCreateTime);
             List<SysNotice> list = sysNoticeService.list(wrapper);
             res.put("code", 200);
             res.put("data", list);
