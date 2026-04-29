@@ -207,8 +207,8 @@
             border: 1px solid var(--sm-border);
         }
 
-        .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-bottom: 24px; height: 300px; flex-shrink: 0; }
-        .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; flex: 1; margin-bottom: 6px; }
+        .mid-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-bottom: 20px; height: 320px; flex-shrink: 0; }
+        .bottom-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; flex: 1; min-height: 220px; margin-bottom: 6px; }
 
         .clock-panel {
             background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
@@ -221,7 +221,8 @@
             position: relative;
             overflow: hidden;
             border: 1px solid var(--sm-border);
-            gap: 4px;
+            padding: 28px 24px;
+            gap: 14px;
         }
         .clock-ring {
             position: relative;
@@ -245,12 +246,19 @@
             font-weight: 500;
             letter-spacing: 0.5px;
         }
+        .clock-panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #6366f1, #8b5cf6, #a78bfa);
+        }
         .clock-tag {
-            font-size: 10px;
+            font-size: 11px;
             color: #10b981;
             font-weight: 700;
             background: rgba(16,185,129,0.08);
-            padding: 4px 12px;
+            padding: 5px 14px;
             border-radius: 14px;
             letter-spacing: 1px;
         }
