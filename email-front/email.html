@@ -263,13 +263,18 @@
             border-radius: 8px;
             margin-bottom: 2px;
         }
+        .notice-item.notice-important {
+            background: #fef2f2;
+            border-left: 3px solid #dc2626;
+        }
         .notice-item:hover { background: #f8fafc; transform: translateX(2px); }
+        .notice-item.notice-important:hover { background: #fee2e2; transform: translateX(2px); }
         .notice-title { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+        .notice-title.important-title { color: #dc2626; }
         .notice-time { font-size: 11px; color: #94a3b8; }
         .notice-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: normal;}
-        .notice-important-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; background:#fef2f2; color:#dc2626; font-weight:600; }
-        .notice-normal-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; background:#f1f5f9; color:#64748b; }
         .el-table .row-important { background: #fef2f2 !important; }
+        .el-table .row-important:hover > td { background: #fee2e2 !important; }
 
         .todo-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
         .todo-text-done { text-decoration: line-through; color: #94a3b8; opacity: 0.6; }
@@ -474,9 +479,8 @@
                             <el-button type="primary" link size="small" @click="goNotice">更多 <el-icon><arrow-right /></el-icon></el-button>
                         </h4>
                         <el-scrollbar style="flex: 1;">
-                            <div v-for="notice in noticeList.slice(0, 4)" :key="notice.id" class="notice-item" @click="openNoticeDetail(notice)">
-                                <div class="notice-title">
-                                    <span v-if="notice.importance === 1" class="notice-important-tag">重要</span>
+                            <div v-for="notice in noticeList.slice(0, 4)" :key="notice.id" class="notice-item" :class="{ 'notice-important': notice.importance === 1 }" @click="openNoticeDetail(notice)">
+                                <div class="notice-title" :class="{ 'important-title': notice.importance === 1 }">
                                     <span v-if="notice.isActive === 1" class="notice-tag" style="background:#dcfce7; color:#16a34a;">已发布</span>
                                     <span v-else class="notice-tag" style="background:#f1f5f9; color:#64748b;">草稿</span>
                                     {{ notice.title }}
@@ -656,8 +660,7 @@
                 <el-table :data="noticeList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="noticeRowClass">
                     <el-table-column prop="title" label="通知标题" min-width="250">
                         <template #default="scope">
-                            <span class="mail-subject" style="font-weight: 600;" @click="openNoticeDetail(scope.row)">
-                                <span v-if="scope.row.importance === 1" class="notice-important-tag">重要</span>
+                            <span class="mail-subject" style="font-weight: 600;" @click="openNoticeDetail(scope.row)" :style="scope.row.importance === 1 ? 'color:#dc2626;' : ''">
                                 {{scope.row.title}}
                             </span>
                         </template>
@@ -850,10 +853,7 @@
 
     <el-dialog v-model="noticeDetailVisible" title="官方通知文件" width="600px">
         <div v-if="currentNotice" style="padding: 10px 0;">
-            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; color: #1e293b; text-align: center;">
-                <span v-if="currentNotice.importance === 1" style="background:#fef2f2; color:#dc2626; font-size:12px; padding:2px 8px; border-radius:4px; margin-right:8px;">重要</span>
-                {{ currentNotice.title }}
-            </h2>
+            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; text-align: center;" :style="currentNotice.importance === 1 ? 'color:#dc2626;' : 'color:#1e293b;'">{{ currentNotice.title }}</h2>
             <div style="text-align: center; padding-bottom: 15px; border-bottom: 1px dashed #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #64748b;">
                 发布时间：{{ formatTime(currentNotice.createTime) }}
             </div>
