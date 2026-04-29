@@ -32,6 +32,17 @@ import java.util.*;
 @Service
 public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo> implements EmailInfoService {
 
+    /**
+     * 邮件HTML安全白名单：保留排版/表格/图片/链接/样式，阻断脚本与事件
+     */
+    private static final Safelist EMAIL_SAFELIST = Safelist.relaxed()
+            .addAttributes(":all", "style", "class", "align", "width", "height", "border",
+                    "cellpadding", "cellspacing", "bgcolor", "valign")
+            .addAttributes("td", "colspan", "rowspan")
+            .addAttributes("th", "colspan", "rowspan")
+            .addProtocols("img", "src", "http", "https", "cid", "data")
+            .addProtocols("a", "href", "http", "https", "mailto");
+
     @Autowired
     private AiEngineUtils aiEngineUtils;
 
@@ -328,8 +339,8 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             return text.length() > 5000 ? text.substring(0, 5000) + "..." : text;
         }
         if (part.isMimeType("text/html")) {
-            String text = Jsoup.clean(part.getContent().toString(), Safelist.basic());
-            return text.length() > 5000 ? text.substring(0, 5000) + "..." : text;
+            String text = Jsoup.clean(part.getContent().toString(), EMAIL_SAFELIST);
+            return text.length() > 30000 ? text.substring(0, 30000) + "..." : text;
         }
         if (part.isMimeType("multipart/*")) {
             try {
@@ -351,10 +362,10 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
         String text = result.text;
         if (result.isHtml && !text.isEmpty()) {
-            text = Jsoup.clean(text, Safelist.basic());
+            text = Jsoup.clean(text, EMAIL_SAFELIST);
         }
-        if (text.length() > 10000) {
-            text = text.substring(0, 10000) + "\n...(内容过长已截断)";
+        if (text.length() > 30000) {
+            text = text.substring(0, 30000) + "\n...(内容过长已截断)";
         }
         return new AttachmentResult(text, result.attachmentNames);
     }

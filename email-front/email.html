@@ -327,6 +327,7 @@
             line-height: 1.8;
             color: #334155;
             word-break: break-word;
+            overflow-x: auto;
         }
         .mail-body p { margin: 0 0 10px 0; }
         .mail-body a { color: #6366f1; }
@@ -337,6 +338,15 @@
             color: #64748b;
         }
         .mail-body b, .mail-body strong { color: #1e293b; }
+        .mail-body img { max-width: 100%; height: auto; }
+        .mail-body table {
+            border-collapse: collapse;
+            max-width: 100%;
+        }
+        .mail-body td, .mail-body th {
+            padding: 6px 12px;
+            border: 1px solid #e2e8f0;
+        }
 
         /* 按钮微调 */
         .el-button--primary { --el-button-bg-color: #6366f1; --el-button-border-color: #6366f1; }
