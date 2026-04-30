@@ -307,8 +307,9 @@
             border-bottom: 2px solid #e2e8f0;
         }
         .el-table .cell { white-space: nowrap !important; }
-        .el-table tr.row-unread { background-color: #f0f4ff !important; }
-        .el-table tr.row-unread:hover > td { background-color: #e8edfb !important; }
+        .el-table tr.row-unread { background-color: #dbeafe !important; }
+        .el-table tr.row-unread > td { border-bottom-color: #bfdbfe !important; }
+        .el-table tr.row-unread:hover > td { background-color: #bfdbfe !important; }
         .star-on { color: #f59e0b !important; }
         .el-tooltip__trigger:focus { outline: none; }
 
@@ -333,10 +334,10 @@
             border: 1px solid #e2e8f0;
         }
         .el-table tr.row-contact > td {
-            background-color: #eff6ff !important;
+            background-color: #f0fdf4 !important;
         }
         .el-table tr.row-contact:hover > td {
-            background-color: #dbeafe !important;
+            background-color: #dcfce7 !important;
         }
         .el-table tr.row-stranger > td {
             background-color: #ffffff !important;
@@ -380,6 +381,178 @@
         .el-button--primary { --el-button-bg-color: #6366f1; --el-button-border-color: #6366f1; }
         .el-button--primary:hover { --el-button-bg-color: #4f46e5; --el-button-border-color: #4f46e5; }
         .el-button--success { --el-button-bg-color: #10b981; --el-button-border-color: #10b981; }
+
+        /* ====== 批量操作栏 ====== */
+        .batch-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding: 10px 16px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            animation: fadeInDown 0.3s ease;
+        }
+        .batch-bar .batch-count {
+            font-size: 13px;
+            font-weight: 600;
+            color: #6366f1;
+            min-width: 80px;
+        }
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ====== 花哨按钮增强 ====== */
+        .btn-glow-primary {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
+            border: none !important;
+            box-shadow: 0 4px 14px rgba(99,102,241,0.35) !important;
+            transition: all 0.3s ease !important;
+        }
+        .btn-glow-primary:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(99,102,241,0.5) !important;
+        }
+        .btn-glow-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #f43f5e 100%) !important;
+            border: none !important;
+            box-shadow: 0 4px 14px rgba(239,68,68,0.35) !important;
+            transition: all 0.3s ease !important;
+        }
+        .btn-glow-danger:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(239,68,68,0.5) !important;
+        }
+        .btn-glow-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%) !important;
+            border: none !important;
+            box-shadow: 0 4px 14px rgba(245,158,11,0.35) !important;
+            transition: all 0.3s ease !important;
+        }
+        .btn-glow-warning:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(245,158,11,0.5) !important;
+        }
+        .btn-glow-success {
+            background: linear-gradient(135deg, #10b981 0%, #34d399 100%) !important;
+            border: none !important;
+            box-shadow: 0 4px 14px rgba(16,185,129,0.35) !important;
+            transition: all 0.3s ease !important;
+        }
+        .btn-glow-success:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(16,185,129,0.5) !important;
+        }
+        .btn-glow-info {
+            background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%) !important;
+            border: none !important;
+            color: #fff !important;
+            box-shadow: 0 4px 14px rgba(14,165,233,0.35) !important;
+            transition: all 0.3s ease !important;
+        }
+        .btn-glow-info:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(14,165,233,0.5) !important;
+        }
+        .btn-glow-dark {
+            background: linear-gradient(135deg, #1e293b 0%, #475569 100%) !important;
+            border: none !important;
+            color: #fff !important;
+            box-shadow: 0 4px 14px rgba(30,41,59,0.35) !important;
+            transition: all 0.3s ease !important;
+        }
+        .btn-glow-dark:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(30,41,59,0.5) !important;
+        }
+        .btn-bounce {
+            animation: btnPulse 2s infinite;
+        }
+        @keyframes btnPulse {
+            0%, 100% { box-shadow: 0 4px 14px rgba(99,102,241,0.35); }
+            50% { box-shadow: 0 4px 24px rgba(99,102,241,0.6); }
+        }
+
+        /* ====== 弹窗增强 ====== */
+        .el-dialog {
+            border-radius: 18px !important;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25) !important;
+        }
+        .el-dialog__header {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            margin: 0 !important;
+            padding: 18px 24px !important;
+        }
+        .el-dialog__title {
+            color: #fff !important;
+            font-weight: 700 !important;
+            font-size: 16px !important;
+            letter-spacing: 0.5px;
+        }
+        .el-dialog__headerbtn .el-dialog__close {
+            color: rgba(255,255,255,0.8) !important;
+            font-size: 18px !important;
+            transition: all 0.2s ease;
+        }
+        .el-dialog__headerbtn .el-dialog__close:hover {
+            color: #fff !important;
+            transform: rotate(90deg);
+        }
+        .el-dialog__body {
+            padding: 24px !important;
+        }
+        .el-dialog__footer {
+            padding: 16px 24px !important;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        /* ====== 通知项增强 ====== */
+        .notice-item {
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .notice-item::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #6366f1, #8b5cf6);
+            border-radius: 0 3px 3px 0;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .notice-item:hover::before { opacity: 1; }
+        .notice-item.notice-important::before {
+            background: linear-gradient(180deg, #ef4444, #f43f5e);
+            opacity: 1;
+        }
+
+        /* ====== 表格行过渡动画 ====== */
+        .el-table tbody tr {
+            transition: background-color 0.25s ease;
+        }
+
+        /* ====== 卡片悬浮增强 ====== */
+        .stat-card, .table-wrap {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .stat-card:active {
+            transform: scale(0.98);
+        }
+
+        /* ====== 撰写按钮脉冲 ====== */
+        .header .el-button--primary {
+            animation: glowPulse 2.5s infinite;
+        }
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 8px rgba(99,102,241,0.3); }
+            50% { box-shadow: 0 0 20px rgba(99,102,241,0.6), 0 0 40px rgba(139,92,246,0.2); }
+        }
     </style>
 </head>
 <body>
@@ -420,7 +593,7 @@
         <header class="header">
             <h3 style="font-weight: 700; color: #334155;">{{ currentPageTitle }}</h3>
             <div style="display: flex; align-items: center; gap: 20px;">
-                <el-button type="primary" icon="edit-pen" round @click="openWrite('')">撰写邮件</el-button>
+                <el-button class="btn-glow-primary btn-bounce" icon="edit-pen" round @click="openWrite('')">撰写邮件</el-button>
                 <el-dropdown trigger="click" @command="handleAvatarCommand">
                     <span style="cursor: pointer; display: flex; align-items: center;">
                         <el-avatar :size="35" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
@@ -559,14 +732,32 @@
             <div v-if="viewMode === 'mail'" class="table-wrap">
                 <!-- 同步按钮区域（手动触发 + 状态展示） -->
                 <div class="sync-bar" v-if="activeMenu === 'inbox' || activeMenu === 'sent'">
-                    <el-button type="success" icon="refresh" :loading="syncLoading" @click="manualSync">
+                    <el-button class="btn-glow-success" icon="refresh" :loading="syncLoading" @click="manualSync">
                         {{ syncLoading ? '同步中...' : '同步邮件' }}
                     </el-button>
                     <span style="font-size: 12px; color: #94a3b8;">拉取邮箱最新100封邮件（增量去重）</span>
                     <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
                 </div>
+                <!-- ====== 批量操作栏 ====== -->
+                <div class="batch-bar" v-if="checkedEmailIds.size > 0">
+                    <el-checkbox :model-value="isAllSelected" @change="selectAllEmails" :indeterminate="isIndeterminate" />
+                    <span class="batch-count">已选 {{ checkedEmailIds.size }} 封</span>
+                    <template v-if="activeMenu !== 'trash'">
+                        <el-tooltip content="批量收藏"><el-button icon="star-filled" class="btn-glow-warning" size="small" @click="batchStarMails">批量收藏</el-button></el-tooltip>
+                        <el-tooltip content="批量删除"><el-button icon="delete" class="btn-glow-danger" size="small" @click="batchTrashMails">批量删除</el-button></el-tooltip>
+                    </template>
+                    <template v-else>
+                        <el-tooltip content="批量彻底删除"><el-button icon="delete-filled" class="btn-glow-danger" size="small" @click="batchHardDeleteMails">彻底删除</el-button></el-tooltip>
+                    </template>
+                    <el-button link size="small" @click="checkedEmailIds.clear()">取消选择</el-button>
+                </div>
                 <!-- ====== 邮件表格 ====== -->
-                <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="tableRowClass">
+                <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="tableRowClass" @selection-change="handleSelectionChange">
+                    <el-table-column width="50" align="center">
+                        <template #default="scope">
+                            <el-checkbox :model-value="checkedEmailIds.has(scope.row.id)" @change="(val) => toggleEmailCheck(scope.row, val)" />
+                        </template>
+                    </el-table-column>
                     <el-table-column width="50" align="center">
                         <template #default="scope">
                             <el-icon :class="{'star-on': scope.row.isStar === 1}" style="cursor:pointer; font-size: 18px;" @click="toggleStar(scope.row)">
@@ -644,8 +835,8 @@
 
             <div v-if="viewMode === 'contact'" class="table-wrap">
                 <div style="margin-bottom: 20px; display:flex; gap:10px;">
-                    <el-button type="success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
-                    <el-button type="primary" icon="promotion" @click="groupSend" :disabled="checkedContactIds.size === 0">群发邮件 ({{checkedContactIds.size}})</el-button>
+                    <el-button class="btn-glow-success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
+                    <el-button class="btn-glow-primary" icon="promotion" @click="groupSend" :disabled="checkedContactIds.size === 0">群发邮件 ({{checkedContactIds.size}})</el-button>
                 </div>
                 <el-table :data="contactList" table-layout="fixed">
                     <el-table-column label="选择" width="65" align="center">
@@ -669,7 +860,7 @@
 
             <div v-if="viewMode === 'notice'" class="table-wrap">
                 <div style="margin-bottom: 20px;">
-                    <el-button type="primary" icon="plus" @click="openNoticeEdit()" v-if="currentAdmin === 'admin'">发布新通知</el-button>
+                    <el-button class="btn-glow-primary" icon="plus" @click="openNoticeEdit()" v-if="currentAdmin === 'admin'">发布新通知</el-button>
                 </div>
                 <el-table :data="noticeList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="noticeRowClass">
                     <el-table-column prop="title" label="通知标题" min-width="250">
@@ -703,7 +894,7 @@
 
             <div v-if="viewMode === 'todo'" class="table-wrap">
                 <div style="margin-bottom: 20px;">
-                    <el-button type="primary" icon="plus" @click="addTodo">新增待办</el-button>
+                    <el-button class="btn-glow-primary" icon="plus" @click="addTodo">新增待办</el-button>
                 </div>
                 <el-table :data="todoList" table-layout="fixed">
                     <el-table-column prop="text" label="待办内容" min-width="300"></el-table-column>
@@ -751,7 +942,7 @@
                             </el-form-item>
                         </div>
                         <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
-                            <el-button type="primary" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdatePassword">
+                            <el-button class="btn-glow-primary" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdatePassword">
                                 保存新密码并重新登录
                             </el-button>
                         </div>
@@ -770,7 +961,7 @@
                             <el-input v-model="profileForm.emailAuthCode" type="password" show-password placeholder="请输入邮箱授权码（非邮箱登录密码）" size="large" />
                         </el-form-item>
                         <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
-                            <el-button type="success" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdateProfile">
+                            <el-button class="btn-glow-success" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdateProfile">
                                 更新邮件配置
                             </el-button>
                         </div>
@@ -826,8 +1017,8 @@
         </el-form>
         <template #footer>
             <div style="display: flex; gap: 15px;">
-                <el-button style="flex:1; height:45px;" @click="saveDraft">存草稿</el-button>
-                <el-button type="primary" style="flex:1; height:45px;" @click="sendMail">立即发送</el-button>
+                <el-button class="btn-glow-dark" style="flex:1; height:45px;" @click="saveDraft">存草稿</el-button>
+                <el-button class="btn-glow-primary" style="flex:1; height:45px;" @click="sendMail">立即发送</el-button>
             </div>
         </template>
     </el-dialog>
@@ -859,8 +1050,8 @@
         <template #footer>
             <div style="display:flex; gap:12px; justify-content:flex-end;">
                 <el-button @click="detailVisible = false">关 闭</el-button>
-                <el-button type="info" icon="chat-line-round" @click="manualReply(currentMail); detailVisible = false">手动回复</el-button>
-                <el-button type="primary" icon="magic-stick" @click="fetchAiReply(currentMail); detailVisible = false">智能回复</el-button>
+                <el-button class="btn-glow-info" icon="chat-line-round" @click="manualReply(currentMail); detailVisible = false">手动回复</el-button>
+                <el-button class="btn-glow-primary" icon="magic-stick" @click="fetchAiReply(currentMail); detailVisible = false">智能回复</el-button>
             </div>
         </template>
     </el-dialog>
@@ -902,7 +1093,7 @@
 </div>
 
 <script>
-    const { createApp, ref, reactive, onMounted } = Vue;
+    const { createApp, ref, reactive, onMounted, computed } = Vue;
     const { ElMessage, ElMessageBox, ElLoading } = ElementPlus;
 
     const app = createApp({
@@ -938,6 +1129,13 @@
             // ====== 新增：同步相关状态 ======
             const syncLoading = ref(false);
             const syncResult = ref('');
+            const checkedEmailIds = reactive(new Set());
+            const isAllSelected = computed(() => {
+                return emailList.value.length > 0 && checkedEmailIds.size === emailList.value.length;
+            });
+            const isIndeterminate = computed(() => {
+                return checkedEmailIds.size > 0 && checkedEmailIds.size < emailList.value.length;
+            });
 
             const fetchNotices = async () => {
                 try {
@@ -1222,6 +1420,7 @@
             const goMail = async (folder) => {
                 viewMode.value = 'mail'; activeMenu.value = folder;
                 syncResult.value = '';
+                checkedEmailIds.clear();
                 const titles = { inbox: '收件箱', sent: '已发送', star: '星标邮件', trash: '回收站', draft: '草稿箱' };
                 currentPageTitle.value = titles[folder] || '邮件列表';
                 const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
@@ -1283,6 +1482,60 @@
             const restoreMail = async (id) => { await axios.post(`http://localhost:8081/api/email/info/trash/${id}?isDelete=0`); loadStats(); goMail('trash'); };
             const hardDeleteMail = async (id) => { await ElMessageBox.confirm('彻底删除？'); await axios.delete(`http://localhost:8081/api/email/info/delete/${id}`); goMail('trash'); };
             const toggleStar = async (row) => { await axios.post(`http://localhost:8081/api/email/info/star/${row.id}`); row.isStar = row.isStar === 1 ? 0 : 1; };
+
+            // ====== 批量操作方法 ======
+            const toggleEmailCheck = (row, checked) => {
+                if (checked) checkedEmailIds.add(row.id); else checkedEmailIds.delete(row.id);
+            };
+            const selectAllEmails = (checked) => {
+                if (checked) emailList.value.forEach(e => checkedEmailIds.add(e.id));
+                else checkedEmailIds.clear();
+            };
+            const handleSelectionChange = () => {};  // 占位，ElementPlus checkbox 用 v-model 手动管理
+
+            const batchTrashMails = async () => {
+                if (checkedEmailIds.size === 0) { ElMessage.warning('请先选择邮件'); return; }
+                try {
+                    await ElMessageBox.confirm(`确定将 ${checkedEmailIds.size} 封邮件移入回收站？`, '批量删除', { type: 'warning' });
+                    const ids = Array.from(checkedEmailIds);
+                    const loading = ElLoading.service({ text: '批量处理中...' });
+                    await Promise.all(ids.map(id => axios.post(`http://localhost:8081/api/email/info/trash/${id}?isDelete=1`)));
+                    loading.close();
+                    checkedEmailIds.clear();
+                    ElMessage.success(`已将 ${ids.length} 封邮件移入回收站`);
+                    loadStats();
+                    goMail(activeMenu.value);
+                } catch (e) { /* 取消 */ }
+            };
+
+            const batchStarMails = async () => {
+                if (checkedEmailIds.size === 0) { ElMessage.warning('请先选择邮件'); return; }
+                try {
+                    const ids = Array.from(checkedEmailIds);
+                    const loading = ElLoading.service({ text: '批量收藏中...' });
+                    await Promise.all(ids.map(id => axios.post(`http://localhost:8081/api/email/info/star/${id}`)));
+                    loading.close();
+                    checkedEmailIds.clear();
+                    ElMessage.success(`已收藏 ${ids.length} 封邮件`);
+                    loadStats();
+                    goMail(activeMenu.value);
+                } catch (e) { /* 取消 */ }
+            };
+
+            const batchHardDeleteMails = async () => {
+                if (checkedEmailIds.size === 0) { ElMessage.warning('请先选择邮件'); return; }
+                try {
+                    await ElMessageBox.confirm(`确定彻底删除 ${checkedEmailIds.size} 封邮件？此操作不可恢复！`, '批量彻底删除', { type: 'warning', confirmButtonClass: 'el-button--danger' });
+                    const ids = Array.from(checkedEmailIds);
+                    const loading = ElLoading.service({ text: '批量删除中...' });
+                    await Promise.all(ids.map(id => axios.delete(`http://localhost:8081/api/email/info/delete/${id}`)));
+                    loading.close();
+                    checkedEmailIds.clear();
+                    ElMessage.success(`已彻底删除 ${ids.length} 封邮件`);
+                    loadStats();
+                    goMail('trash');
+                } catch (e) { /* 取消 */ }
+            };
 
             const fetchAiReply = async (mail) => {
                 const loading = ElLoading.service({ text: 'AI 正在极速阅读上下文并拟稿...' });
@@ -1420,10 +1673,10 @@
                 return c.replace(/\s+/g, ' ').replace(/<\/?[^>]+>/g, '').trim().substring(0, 80);
             };
 
-            // 表格行样式：未读加粗背景
+            // 表格行样式：未读蓝色背景优先，已读白色
             const tableRowClass = ({ row }) => {
-                if (row.isContact === 1) return 'row-contact';
                 if (row.status === 0) return 'row-unread';
+                if (row.isContact === 1) return 'row-contact';
                 return 'row-stranger';
             };
 
@@ -1449,7 +1702,9 @@
                 editingTodoId, editTodoText, startEditTodo, saveEditTodo,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
                 saveDraft, sendDraft, deleteDraft, editDraft,
-                checkedContactIds, toggleContactCheck, groupSend
+                checkedContactIds, toggleContactCheck, groupSend,
+                checkedEmailIds, isAllSelected, isIndeterminate, toggleEmailCheck, selectAllEmails,
+                handleSelectionChange, batchTrashMails, batchStarMails, batchHardDeleteMails
             };
         }
     });
