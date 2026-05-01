@@ -989,17 +989,19 @@
             </div>
 
             <div v-if="viewMode === 'mail'" class="table-wrap">
-                <!-- 搜索框 -->
-                <div style="margin-bottom: 16px; display: flex; justify-content: center;">
-                    <el-input v-model="emailSearchKeyword" placeholder="搜索邮件主题、内容、发件人..." clearable style="width: 400px;" prefix-icon="search" size="default" />
-                </div>
-                <!-- 同步按钮区域（手动触发 + 状态展示） -->
-                <div class="sync-bar" v-if="activeMenu === 'inbox' || activeMenu === 'sent'">
-                    <el-button class="btn-glow-success" icon="refresh" :loading="syncLoading" @click="manualSync">
-                        {{ syncLoading ? '同步中...' : '同步邮件' }}
-                    </el-button>
-                    <span style="font-size: 12px; color: #94a3b8;">拉取邮箱最新100封邮件（增量去重）</span>
-                    <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
+                <!-- 搜索框和同步按钮区域 -->
+                <div style="margin-bottom: 16px; display: flex; align-items: center; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+                        <el-input v-model="emailSearchKeyword" placeholder="搜索邮件主题、内容、发件人..." clearable style="width: 300px;" size="default" />
+                        <el-button type="primary" icon="search" @click="handleEmailSearch">搜索</el-button>
+                    </div>
+                    <div v-if="activeMenu === 'inbox' || activeMenu === 'sent'" class="sync-bar" style="margin-bottom: 0;">
+                        <el-button class="btn-glow-success" icon="refresh" :loading="syncLoading" @click="manualSync">
+                            {{ syncLoading ? '同步中...' : '同步邮件' }}
+                        </el-button>
+                        <span style="font-size: 12px; color: #94a3b8;">拉取邮箱最新100封邮件（增量去重）</span>
+                        <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
+                    </div>
                 </div>
                 <!-- ====== 批量操作栏 ====== -->
                 <div class="batch-bar" v-if="checkedEmailIds.size > 0">
@@ -1038,8 +1040,12 @@
                         <el-table-column label="邮件内容" min-width="340" show-overflow-tooltip>
                             <template #default="scope">
                                 <div style="cursor:pointer" @click="editDraft(scope.row)">
-                                    <div style="font-weight:600; color:#1e293b; margin-bottom:3px;">{{ scope.row.subject || '(无主题)' }}</div>
-                                    <div style="font-size:12px; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ scope.row.content || '' }}</div>
+                                    <div :style="{fontWeight: scope.row.status === 0 ? '700' : '500', color:'#1e293b', marginBottom:'4px', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}">
+                                        {{ scope.row.subject || '(无主题)' }}
+                                    </div>
+                                    <div style="font-size:12px; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                        {{ cleanContent(scope.row.content) }}
+                                    </div>
                                 </div>
                             </template>
                         </el-table-column>
@@ -1103,13 +1109,16 @@
             </div>
 
             <div v-if="viewMode === 'contact'" class="table-wrap">
-                <!-- 搜索框 -->
-                <div style="margin-bottom: 16px; display: flex; justify-content: center;">
-                    <el-input v-model="contactSearchKeyword" placeholder="搜索联系人姓名、邮箱、备注..." clearable style="width: 400px;" prefix-icon="search" size="default" />
-                </div>
-                <div style="margin-bottom: 20px; display:flex; gap:10px;">
-                    <el-button class="btn-glow-success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
-                    <el-button class="btn-glow-primary" icon="promotion" @click="groupSend" :disabled="checkedContactIds.size === 0">群发邮件 ({{checkedContactIds.size}})</el-button>
+                <!-- 搜索框和按钮区域 -->
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+                        <el-input v-model="contactSearchKeyword" placeholder="搜索联系人姓名、邮箱、备注..." clearable style="width: 300px;" size="default" />
+                        <el-button type="primary" icon="search" @click="handleContactSearch">搜索</el-button>
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <el-button class="btn-glow-success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
+                        <el-button class="btn-glow-primary" icon="promotion" @click="groupSend" :disabled="checkedContactIds.size === 0">群发邮件 ({{checkedContactIds.size}})</el-button>
+                    </div>
                 </div>
                 <!-- 通讯录批量操作栏 -->
                 <div class="batch-bar" v-if="checkedContactIds.size > 0">
@@ -1149,11 +1158,12 @@
             </div>
 
             <div v-if="viewMode === 'notice'" class="table-wrap">
-                <!-- 搜索框 -->
-                <div style="margin-bottom: 16px; display: flex; justify-content: center;">
-                    <el-input v-model="noticeSearchKeyword" placeholder="搜索通知标题、内容..." clearable style="width: 400px;" prefix-icon="search" size="default" />
-                </div>
-                <div style="margin-bottom: 20px;">
+                <!-- 搜索框和按钮区域 -->
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+                        <el-input v-model="noticeSearchKeyword" placeholder="搜索通知标题、内容..." clearable style="width: 300px;" size="default" />
+                        <el-button type="primary" icon="search" @click="handleNoticeSearch">搜索</el-button>
+                    </div>
                     <el-button class="btn-glow-primary" icon="plus" @click="openNoticeEdit()" v-if="currentAdmin === 'admin'">发布新通知</el-button>
                 </div>
                 <el-table :data="filteredNoticeList" stripe style="width: 100%" height="calc(100vh - 300px)" table-layout="fixed" :row-class-name="noticeRowClass">
@@ -1578,7 +1588,8 @@
                 if (row.status === 0) {
                     row.status = 1;
                     await axios.post(`http://localhost:8081/api/email/info/read/${row.id}`);
-                    if(stats.value.unread > 0) stats.value.unread--;
+                    // 同步更新主页未读数
+                    loadStats();
                 }
             };
 
@@ -2031,6 +2042,17 @@
                 writeVisible.value = true;
             };
 
+            // 搜索处理函数
+            const handleEmailSearch = () => {
+                // 搜索逻辑已通过 computed 自动处理
+            };
+            const handleContactSearch = () => {
+                // 搜索逻辑已通过 computed 自动处理
+            };
+            const handleNoticeSearch = () => {
+                // 搜索逻辑已通过 computed 自动处理
+            };
+
             // 保留旧 syncEmails 供手动刷新调用（转为 autoSync）
 
             const formatTime = (t) => t ? t.replace('T', ' ').substring(5, 16) : '';
@@ -2082,6 +2104,7 @@
                 // 搜索和过滤
                 emailSearchKeyword, contactSearchKeyword, noticeSearchKeyword, todoSearchKeyword,
                 filteredEmailList, filteredContactList, filteredNoticeList, filteredTodoList,
+                handleEmailSearch, handleContactSearch, handleNoticeSearch,
 
                 goNotice, noticeRowClass, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout, goTodo,
