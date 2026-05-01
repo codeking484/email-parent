@@ -11,26 +11,13 @@ import jakarta.mail.internet.MimeMessage;
 import java.util.Map;
 
 
-/**
- * 邮件信息Service接口
- */
+/** 邮件信息Service接口 */
 public interface EmailInfoService extends IService<EmailInfo> {
-    /**
-     * 分页查询邮件列表
-     * @param pageNum 页码
-     * @param pageSize 页大小
-     * @return 分页结果
-     */
+    /** 分页查询邮件列表 */
     Page<EmailInfo> getEmailList(Integer pageNum, Integer pageSize);
     String generateSmartReply(EmailInfo mail);
     void sendEmailAsync(JavaMailSenderImpl sender, SimpleMailMessage message, String userEmail);
     void sendMimeMessageAsync(JavaMailSenderImpl sender, MimeMessage message, String userEmail);
-    /**
-     * IMAP 异步同步邮件（收件箱/发件箱），后台线程执行
-     * @param userId 用户ID
-     * @param userEmail 用户邮箱
-     * @param emailAuthCode 授权码
-     * @param folder inbox 或 sent
-     */
+    /** IMAP异步同步邮件 */
     void syncEmails(Long userId, String userEmail, String emailAuthCode, String folder);
 }

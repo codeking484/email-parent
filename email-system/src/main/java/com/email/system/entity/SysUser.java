@@ -21,24 +21,16 @@ public class SysUser {
 
     private String phone;
 
-    /**
-     * 绑定的发件邮箱地址 (注册必填)
-     */
+    /** 绑定的发件邮箱 */
     private String email;
 
-    /**
-     * 邮箱授权码 (注册必填)
-     */
+    /** 邮箱授权码 */
     private String emailAuthCode;
 
-    /**
-     * 个性签名
-     */
+    /** 个性签名 */
     private String signature;
 
-    /**
-     * 角色：0-普通用户，1-管理员
-     */
+    /** 角色：0-普通用户, 1-管理员 */
     private Integer role;
 
     private LocalDateTime createTime;

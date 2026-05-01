@@ -18,10 +18,7 @@ public class EmailSystemApplication {
         System.out.println("===== 后端服务启动成功 =====");
     }
 
-    /**
-     * 异步任务线程池：避免 SimpleAsyncTaskExecutor 无限创建线程，
-     * 确保同步和发信任务不会因线程排队而阻塞
-     */
+    /** 异步任务线程池 */
     @Bean(name = "taskExecutor")
     public Executor taskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

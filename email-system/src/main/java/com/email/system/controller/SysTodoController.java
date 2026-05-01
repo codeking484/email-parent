@@ -11,9 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 待办事项控制器
- */
+/** 待办事项控制器 */
 @RestController
 @RequestMapping("/api/todo")
 @CrossOrigin(origins = "*", maxAge = 3600)
@@ -22,10 +20,7 @@ public class SysTodoController {
     @Autowired
     private SysTodoService sysTodoService;
 
-    /**
-     * 获取指定用户的待办列表
-     * GET /api/todo/list?username=admin
-     */
+    /** 获取待办列表 */
     @GetMapping("/list")
     public Map<String, Object> getList(@RequestParam String username) {
         Map<String, Object> result = new HashMap<>();
@@ -47,10 +42,7 @@ public class SysTodoController {
         return result;
     }
 
-    /**
-     * 新增待办事项
-     * POST /api/todo/add
-     */
+    /** 新增待办事项 */
     @PostMapping("/add")
     public Map<String, Object> add(@RequestBody SysTodo sysTodo) {
         Map<String, Object> result = new HashMap<>();
@@ -62,7 +54,7 @@ public class SysTodoController {
         }
 
         try {
-            sysTodo.setDone(0); // 初始状态：未完成
+            sysTodo.setDone(0); // 初始未完成
             sysTodo.setCreateTime(LocalDateTime.now());
             sysTodo.setUpdateTime(LocalDateTime.now());
 
@@ -70,7 +62,7 @@ public class SysTodoController {
             if (success) {
                 result.put("code", 200);
                 result.put("msg", "添加成功");
-                result.put("data", sysTodo); // 返回包含ID的对象
+                result.put("data", sysTodo);
             } else {
                 result.put("code", 500);
                 result.put("msg", "保存失败");
@@ -83,10 +75,7 @@ public class SysTodoController {
         return result;
     }
 
-    /**
-     * 更新待办状态（勾选/取消勾选）
-     * POST /api/todo/updateStatus
-     */
+    /** 更新待办状态 */
     @PostMapping("/updateStatus")
     public Map<String, Object> updateStatus(@RequestBody SysTodo sysTodo) {
         Map<String, Object> result = new HashMap<>();
@@ -99,7 +88,7 @@ public class SysTodoController {
 
         try {
             sysTodo.setUpdateTime(LocalDateTime.now());
-            // 注意：这里前端传什么，MyBatis-Plus 就更新什么
+            // 前端传什么字段就更新什么字段
             boolean success = sysTodoService.updateById(sysTodo);
 
             result.put("code", success ? 200 : 500);
@@ -112,10 +101,7 @@ public class SysTodoController {
         return result;
     }
 
-    /**
-     * 删除待办事项
-     * DELETE /api/todo/delete/123
-     */
+    /** 删除待办事项 */
     @DeleteMapping("/delete/{id}")
     public Map<String, Object> delete(@PathVariable Long id) {
         Map<String, Object> result = new HashMap<>();

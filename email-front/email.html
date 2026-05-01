@@ -431,9 +431,10 @@
         .el-table .row-important {
             background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important;
         }
-        .el-table .row-important > td { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important; }
-        .el-table .row-important:hover > td { background: #fee2e2 !important; }
-        .el-table--striped .el-table__body tr.el-table__row--striped.row-important > td { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important; }
+        .el-table .row-important > td.el-table__cell { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important; }
+        .el-table .row-important:hover > td.el-table__cell { background: #fee2e2 !important; }
+        .el-table--striped .el-table__body tr.el-table__row--striped.row-important > td.el-table__cell { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important; }
+        .el-table .el-table__row:not(.row-important) > td.el-table__cell { background: #ffffff !important; }
 
         .quick-action-card {
             display: flex;
@@ -477,13 +478,19 @@
             overflow: hidden;
         }
         .el-table th.el-table__cell {
-            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%) !important;
             color: #475569;
             font-weight: 700;
             font-size: 12px;
             letter-spacing: 0.5px;
             border-bottom: 2px solid #e2e8f0;
             text-transform: uppercase;
+        }
+        .el-table th.el-table__cell.is-leaf {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%) !important;
+        }
+        .el-table--border th.el-table__cell.gutter {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%) !important;
         }
         .el-table .cell { white-space: nowrap !important; }
         .el-table tr.row-unread { background-color: #dbeafe !important; }
@@ -1264,11 +1271,11 @@
                             </el-tag>
                         </template>
                     </el-table-column>
-                    <el-table-column label="操作" width="140" align="center">
+                    <el-table-column label="操作" width="180" align="center" fixed="right">
                         <template #default="scope">
                             <div style="display: flex; gap: 8px; justify-content: center;">
-                                <el-button icon="check" size="small" @click="toggleTodoStatus(scope.row, scope.row.done !== 1)">{{ scope.row.done === 1 ? '撤销' : '完成' }}</el-button>
-                                <el-button icon="delete" type="danger" plain size="small" @click="deleteTodo(scope.row.id, scope.$index)">删除</el-button>
+                                <el-button icon="check" size="small" style="border-radius: 6px;" @click="toggleTodoStatus(scope.row, scope.row.done !== 1)">{{ scope.row.done === 1 ? '撤销' : '完成' }}</el-button>
+                                <el-button icon="delete" type="danger" plain size="small" style="border-radius: 6px;" @click="deleteTodo(scope.row.id, scope.$index)">删除</el-button>
                             </div>
                         </template>
                     </el-table-column>
@@ -1331,16 +1338,16 @@
                 <!-- 下方三列布局 -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; flex: 1; min-height: 0;">
                     <!-- 左列：个人信息 + 快捷操作 -->
-                    <div style="display: flex; flex-direction: column; gap: 18px; overflow: auto;">
-                        <div class="table-wrap" style="padding: 22px 24px;">
+                    <div style="display: flex; flex-direction: column; gap: 18px;">
+                        <div class="table-wrap" style="padding: 22px 24px; flex: 1; display: flex; flex-direction: column;">
                             <h3 style="margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 15px;">
                                 <el-icon color="#6366f1"><user /></el-icon> 个人信息
                             </h3>
-                            <el-form label-position="top" style="margin-top: 14px;">
+                            <el-form label-position="top" style="margin-top: 14px; flex: 1; display: flex; flex-direction: column;">
                                 <el-form-item label="绑定手机号" style="margin-bottom: 14px;">
                                     <el-input v-model="profileForm.phone" placeholder="请输入手机号码" size="default" />
                                 </el-form-item>
-                                <el-form-item label="个性签名" style="margin-bottom: 14px;">
+                                <el-form-item label="个性签名" style="margin-bottom: 14px; flex: 1;">
                                     <el-input v-model="profileForm.signature" placeholder="写一句话介绍自己吧" size="default" />
                                 </el-form-item>
                                 <div style="display: flex; justify-content: flex-end;">
@@ -1348,11 +1355,11 @@
                                 </div>
                             </el-form>
                         </div>
-                        <div class="table-wrap" style="padding: 22px 24px;">
+                        <div class="table-wrap" style="padding: 22px 24px; flex: 1; display: flex; flex-direction: column;">
                             <h3 style="margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 15px;">
                                 <el-icon color="#f59e0b"><promotion /></el-icon> 快捷操作
                             </h3>
-                            <div style="margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div style="margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; align-content: start;">
                                 <div class="quick-action-card" @click="goMail('inbox')">
                                     <el-icon size="22" color="#3b82f6"><message /></el-icon>
                                     <span>收件箱</span>
@@ -1373,19 +1380,19 @@
                         </div>
                     </div>
                     <!-- 中列：安全设置 + 通知偏好 -->
-                    <div style="display: flex; flex-direction: column; gap: 18px; overflow: auto;">
-                        <div class="table-wrap" style="padding: 22px 24px;">
+                    <div style="display: flex; flex-direction: column; gap: 18px;">
+                        <div class="table-wrap" style="padding: 22px 24px; flex: 1; display: flex; flex-direction: column;">
                             <h3 style="margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 15px;">
                                 <el-icon color="#4f46e5"><Lock /></el-icon> 安全设置
                             </h3>
-                            <el-form label-position="top" style="margin-top: 14px;">
+                            <el-form label-position="top" style="margin-top: 14px; flex: 1; display: flex; flex-direction: column;">
                                 <el-form-item label="当前密码" style="margin-bottom: 12px;">
                                     <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="当前使用的密码" size="default" />
                                 </el-form-item>
                                 <el-form-item label="新密码" style="margin-bottom: 12px;">
                                     <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="新的登录密码" size="default" />
                                 </el-form-item>
-                                <el-form-item label="确认新密码" style="margin-bottom: 12px;">
+                                <el-form-item label="确认新密码" style="margin-bottom: 12px; flex: 1;">
                                     <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="再次输入新密码" size="default" />
                                 </el-form-item>
                                 <div style="display: flex; justify-content: flex-end;">
@@ -1393,11 +1400,11 @@
                                 </div>
                             </el-form>
                         </div>
-                        <div class="table-wrap" style="padding: 22px 24px;">
+                        <div class="table-wrap" style="padding: 22px 24px; flex: 1; display: flex; flex-direction: column;">
                             <h3 style="margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 15px;">
                                 <el-icon color="#f59e0b"><bell /></el-icon> 通知偏好
                             </h3>
-                            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 16px;">
+                            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 16px; flex: 1;">
                                 <div style="display: flex; justify-content: space-between; align-items: center;">
                                     <div>
                                         <div style="font-size: 14px; font-weight: 500; color: #334155;">新邮件提醒</div>
@@ -1430,16 +1437,16 @@
                         </div>
                     </div>
                     <!-- 右列：邮件配置 + 数据概览 -->
-                    <div style="display: flex; flex-direction: column; gap: 18px; overflow: auto;">
-                        <div class="table-wrap" style="padding: 22px 24px;">
+                    <div style="display: flex; flex-direction: column; gap: 18px;">
+                        <div class="table-wrap" style="padding: 22px 24px; flex: 1; display: flex; flex-direction: column;">
                             <h3 style="margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 15px;">
                                 <el-icon color="#10b981"><Message /></el-icon> 邮件配置
                             </h3>
-                            <el-form label-position="top" style="margin-top: 14px;">
+                            <el-form label-position="top" style="margin-top: 14px; flex: 1; display: flex; flex-direction: column;">
                                 <el-form-item label="邮箱地址" style="margin-bottom: 14px;">
                                     <el-input v-model="profileForm.email" placeholder="如 example@163.com" size="default" />
                                 </el-form-item>
-                                <el-form-item label="SMTP/IMAP 授权码" style="margin-bottom: 14px;">
+                                <el-form-item label="SMTP/IMAP 授权码" style="margin-bottom: 14px; flex: 1;">
                                     <el-input v-model="profileForm.emailAuthCode" type="password" show-password placeholder="邮箱授权码（非登录密码）" size="default" />
                                 </el-form-item>
                                 <div style="display: flex; justify-content: flex-end;">
@@ -1447,11 +1454,11 @@
                                 </div>
                             </el-form>
                         </div>
-                        <div class="table-wrap" style="padding: 22px 24px;">
+                        <div class="table-wrap" style="padding: 22px 24px; flex: 1; display: flex; flex-direction: column;">
                             <h3 style="margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 15px;">
                                 <el-icon color="#6366f1"><data-line /></el-icon> 数据概览
                             </h3>
-                            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+                            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 10px; flex: 1;">
                                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #f8fafc; border-radius: 8px;">
                                     <div style="display: flex; align-items: center; gap: 8px;">
                                         <div style="width: 8px; height: 8px; border-radius: 50%; background: #3b82f6;"></div>

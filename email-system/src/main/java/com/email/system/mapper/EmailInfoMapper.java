@@ -5,9 +5,7 @@ import com.email.system.entity.EmailInfo;
 
 import org.apache.ibatis.annotations.Mapper;
 
-/**
- * 邮件信息Mapper接口
- */
+/** 邮件信息Mapper接口 */
 @Mapper
 public interface EmailInfoMapper extends BaseMapper<EmailInfo> {
 }

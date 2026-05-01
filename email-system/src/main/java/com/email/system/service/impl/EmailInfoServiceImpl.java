@@ -26,15 +26,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 
-/**
- * SmartMail 邮件信息Service实现类 - 高级智能回复引擎版本 (含 RAG 增强)
- */
+/** 邮件信息Service实现类 */
 @Service
 public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo> implements EmailInfoService {
 
-    /**
-     * 邮件HTML安全白名单：保留排版/表格/图片/链接/样式，阻断脚本与事件
-     */
+    /** 邮件HTML安全白名单 */
     private static final Safelist EMAIL_SAFELIST = Safelist.relaxed()
             .addAttributes(":all", "style", "class", "align", "width", "height", "border",
                     "cellpadding", "cellspacing", "bgcolor", "valign")
@@ -46,7 +42,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
     @Autowired
     private AiEngineUtils aiEngineUtils;
 
-    // 【新增】：注入 RAG 向量知识库工具
+    // RAG向量知识库工具
     @Autowired
     private VectorStoreUtils vectorStoreUtils;
 
@@ -64,7 +60,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         String subject = (mail.getSubject() != null) ? mail.getSubject() : "无主题";
         String content = (mail.getContent() != null) ? mail.getContent().replaceAll("\\s+", " ").trim() : "无正文内容";
 
-        // RAG 向量检索：召回 Top-5 + 单条截断防prompt溢出
+        // RAG向量检索相似文档
         StringBuilder referenceContext = new StringBuilder();
         try {
             String query = content.length() > 600 ? content.substring(0, 600) : content;
@@ -130,11 +126,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         return "您的邮件已收悉。我会尽快详细阅读并给您正式反馈。祝工作顺利！";
     }
 
-    // ==================== 异步发信 ====================
-
-    /**
-     * 异步发送邮件：将耗时的SMTP网络握手和发送放到后台线程池执行
-     */
+    /** 异步发送纯文本邮件 */
     @Async
     public void sendEmailAsync(JavaMailSenderImpl sender, SimpleMailMessage message, String userEmail) {
         try {
@@ -144,9 +136,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    /**
-     * 异步发送MIME邮件（支持附件）
-     */
+    /** 异步发送MIME邮件 */
     @Async
     public void sendMimeMessageAsync(JavaMailSenderImpl sender, MimeMessage message, String userEmail) {
         try {
@@ -156,11 +146,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    // ==================== IMAP 增量同步邮件功能 ====================
-
-    /**
-     * 增量式 IMAP 邮件同步：拉取最新30封 → 按MessageId去重 → 仅新增未入库邮件
-     */
+    /** IMAP增量同步邮件，按MessageId去重 */
     @Async
     @Override
     public void syncEmails(Long userId, String userEmail, String emailAuthCode, String folder) {
@@ -296,9 +282,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         return LocalDateTime.now();
     }
 
-    /**
-     * 获取邮件头字段
-     */
+    /** 获取邮件头字段 */
     private String getHeader(Message msg, String name) {
         try {
             String[] values = msg.getHeader(name);
@@ -308,9 +292,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         }
     }
 
-    /**
-     * 解析地址数组，提取发件人名称与邮箱（解码MIME编码防止中文乱码）
-     */
+    /** 解析邮件地址，解码MIME编码 */
     private String getAddress(Address[] addresses) {
         if (addresses == null || addresses.length == 0) return "未知";
         Address addr = addresses[0];
@@ -330,9 +312,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         return addr.toString();
     }
 
-    /**
-     * 轻量提取邮件正文（不处理附件，同步专用）
-     */
+    /** 轻量提取邮件正文 */
     private String getText(Part part) throws Exception {
         if (part.isMimeType("text/plain")) {
             String text = part.getContent().toString();
@@ -354,9 +334,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         return "";
     }
 
-    /**
-     * 提取邮件正文+附件（递归解析嵌套 MIME 结构，附件落盘到 attachments/{msgIdSafe}/ 目录）
-     */
+    /** 提取邮件正文和附件 */
     private AttachmentResult getTextAndAttachments(Message message, String msgIdSafe) throws Exception {
         ParseResult result = parsePartRecursive(message, msgIdSafe);
 
@@ -370,9 +348,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
         return new AttachmentResult(text, result.attachmentNames);
     }
 
-    /**
-     * 递归解析 MIME Part：处理嵌套的 multipart/mixed, multipart/alternative 等结构
-     */
+    /** 递归解析MIME结构 */
     private ParseResult parsePartRecursive(Part part, String msgIdSafe) throws Exception {
         String text = "";
         boolean isHtml = false;
@@ -380,13 +356,13 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
         String disp = part.getDisposition();
 
-        // 附件 / 内联资源处理：保存到磁盘并记录文件名
+        // 附件和内联资源处理
         if (Part.ATTACHMENT.equalsIgnoreCase(disp) || Part.INLINE.equalsIgnoreCase(disp)) {
             String fileName = part.getFileName();
             if (fileName != null && !fileName.isEmpty()) {
                 try { fileName = MimeUtility.decodeText(fileName); } catch (Exception ignored) {}
                 saveAttachmentToDisk(part, msgIdSafe, fileName);
-                // 仅 ATTACHMENT 加入列表（INLINE 通常是内嵌图片，不展示在附件列表）
+                // 仅ATTACHMENT加入附件列表
                 if (Part.ATTACHMENT.equalsIgnoreCase(disp)) {
                     attachNames.add(fileName);
                 }
@@ -394,14 +370,14 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             return new ParseResult(text, isHtml, attachNames);
         }
 
-        // 递归处理 multipart/* （mixed / alternative / related 等）
+        // 递归处理multipart子结构
         if (part.isMimeType("multipart/*")) {
             try {
                 Multipart multipart = (Multipart) part.getContent();
                 for (int i = 0; i < multipart.getCount(); i++) {
                     BodyPart bodyPart = multipart.getBodyPart(i);
                     ParseResult inner = parsePartRecursive(bodyPart, msgIdSafe);
-                    // 优先取 HTML 正文，没有则取 plain
+                    // 优先取HTML正文
                     if (inner.isHtml && (text.isEmpty() || !isHtml)) {
                         text = inner.text;
                         isHtml = true;
@@ -417,7 +393,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
             return new ParseResult(text, isHtml, attachNames);
         }
 
-        // 正文提取：HTML 优先
+        // 正文提取
         if (part.isMimeType("text/html")) {
             try { text = part.getContent().toString(); isHtml = true; } catch (Exception ignored) {}
         } else if (part.isMimeType("text/plain")) {
@@ -429,9 +405,7 @@ public class EmailInfoServiceImpl extends ServiceImpl<EmailInfoMapper, EmailInfo
 
     private static final String UPLOAD_BASE = System.getProperty("user.home") + "/smartmail-data/uploads/emails/";
 
-    /**
-     * 将附件流式保存到磁盘
-     */
+    /** 将附件保存到磁盘 */
     private void saveAttachmentToDisk(Part part, String msgIdSafe, String fileName) throws Exception {
         java.io.File dir = new java.io.File(UPLOAD_BASE + msgIdSafe);
         if (!dir.exists()) dir.mkdirs();

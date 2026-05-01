@@ -12,17 +12,13 @@ public class SysNotice {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    private String title;      // 通知标题 (如：中秋节放假通知)
-    private String content;    // 通知内容 (如：9月15日至17日放假...)
+    private String title;      // 通知标题
+    private String content;    // 通知内容
 
-    /**
-     * 是否发布：0-草稿, 1-已发布
-     */
+    /** 发布状态：0-草稿, 1-已发布 */
     private Integer isActive;
 
-    /**
-     * 重要程度：0-普通通知, 1-重要通知（置顶标红）
-     */
+    /** 重要程度：0-普通, 1-重要 */
     private Integer importance;
 
     private LocalDateTime createTime;

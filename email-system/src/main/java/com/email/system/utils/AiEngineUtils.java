@@ -9,13 +9,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 
-/**
- * SmartMail AI 核心调用工具类
- */
+/** AI接口调用工具类 */
 @Component
 public class AiEngineUtils {
 
-    // 调用AI接口
+    // AI接口配置
     private static final String API_KEY = "35345c0c43c54c748e6e2011c55e6763.PlWaDreZ3kbLHGnD";
     private static final String API_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
 
@@ -30,7 +28,7 @@ public class AiEngineUtils {
 
     public String callAi(String prompt) {
         try {
-            // 1. 使用 Jackson 安全构建请求体，自动处理所有特殊字符转义
+            // 构建请求体
             ObjectNode rootNode = mapper.createObjectNode();
             rootNode.put("model", "glm-4-flash");
             rootNode.put("max_tokens", 300);
@@ -42,27 +40,26 @@ public class AiEngineUtils {
 
             String jsonBody = mapper.writeValueAsString(rootNode);
 
-            // 2. 构造请求
+            // 构造HTTP请求
             Request request = new Request.Builder()
                     .url(API_URL)
                     .header("Authorization", "Bearer " + API_KEY)
                     .post(RequestBody.create(jsonBody, MediaType.parse("application/json; charset=utf-8")))
                     .build();
 
-            // 3. 执行请求并解析响应
+            // 执行请求并解析响应
             try (Response response = client.newCall(request).execute()) {
                 String responseData = response.body() != null ? response.body().string() : "";
 
                 if (response.isSuccessful() && !responseData.isEmpty()) {
                     JsonNode responseJson = mapper.readTree(responseData);
-                    // 路径导航：choices[0].message.content
+                    // 提取AI回复内容
                     return responseJson.path("choices")
                             .path(0)
                             .path("message")
                             .path("content")
                             .asText();
                 } else {
-                    // 控制台输出错误详情，方便你调试
                     System.err.println("AI 接口调用失败，状态码: " + response.code() + " 详情: " + responseData);
                     return "AI 引擎响应异常 (Error: " + response.code() + ")";
                 }

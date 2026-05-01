@@ -24,9 +24,7 @@ public class EmailContactController {
     @Autowired
     private SysUserService sysUserService;
 
-    /**
-     * 1. 获取当前用户的联系人 (支持搜索姓名或邮箱)
-     */
+    /** 获取联系人列表 */
     @GetMapping("/list")
     public Map<String, Object> list(@RequestParam(required = false) String keyword,
                                     @RequestParam String currentUsername) {
@@ -42,7 +40,7 @@ public class EmailContactController {
 
             LambdaQueryWrapper<EmailContact> wrapper = new LambdaQueryWrapper<>();
             wrapper.eq(EmailContact::getUserId, user.getId());
-            // 如果有关键字，匹配姓名或邮箱
+            // 按关键字搜索姓名或邮箱
             if (keyword != null && !keyword.isEmpty()) {
                 wrapper.and(w -> w.like(EmailContact::getName, keyword)
                         .or()
@@ -60,9 +58,7 @@ public class EmailContactController {
         return res;
     }
 
-    /**
-     * 2. 新增联系人（绑定当前用户）
-     */
+    /** 新增联系人 */
     @PostMapping("/add")
     public Map<String, Object> add(@RequestBody EmailContact contact,
                                    @RequestParam String currentUsername) {
@@ -87,9 +83,7 @@ public class EmailContactController {
         return res;
     }
 
-    /**
-     * 3. 修改联系人信息（仅允许修改自己的）
-     */
+    /** 修改联系人信息 */
     @PutMapping("/update")
     public Map<String, Object> update(@RequestBody EmailContact contact,
                                       @RequestParam String currentUsername) {
@@ -102,7 +96,7 @@ public class EmailContactController {
                 res.put("msg", "识别用户失败");
                 return res;
             }
-            // 仅允许修改当前用户自己的联系人
+            // 仅允许修改自己的联系人
             LambdaQueryWrapper<EmailContact> wrapper = new LambdaQueryWrapper<>();
             wrapper.eq(EmailContact::getId, contact.getId())
                     .eq(EmailContact::getUserId, user.getId());
@@ -115,9 +109,7 @@ public class EmailContactController {
         return res;
     }
 
-    /**
-     * 4. 删除联系人（仅允许删除自己的）
-     */
+    /** 删除联系人 */
     @DeleteMapping("/{id}")
     public Map<String, Object> delete(@PathVariable Long id,
                                       @RequestParam String currentUsername) {
@@ -130,7 +122,7 @@ public class EmailContactController {
                 res.put("msg", "识别用户失败");
                 return res;
             }
-            // 仅允许删除当前用户自己的联系人
+            // 仅允许删除自己的联系人
             LambdaQueryWrapper<EmailContact> wrapper = new LambdaQueryWrapper<>();
             wrapper.eq(EmailContact::getId, id)
                     .eq(EmailContact::getUserId, user.getId());
@@ -143,9 +135,7 @@ public class EmailContactController {
         return res;
     }
 
-    /**
-     * 5. 获取联系人详情（仅允许查看自己的）
-     */
+    /** 获取联系人详情 */
     @GetMapping("/{id}")
     public Map<String, Object> getInfo(@PathVariable Long id,
                                        @RequestParam String currentUsername) {
@@ -170,9 +160,7 @@ public class EmailContactController {
         return res;
     }
 
-    /**
-     * 6. 切换联系人星标状态
-     */
+    /** 切换联系人星标状态 */
     @PostMapping("/star/{id}")
     public Map<String, Object> toggleStar(@PathVariable Long id,
                                           @RequestParam String currentUsername) {

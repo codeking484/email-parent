@@ -20,13 +20,11 @@ public class SysNoticeController {
     @Autowired
     private SysNoticeService sysNoticeService;
 
-    // 注入 RAG 向量知识库工具，用于热更新大模型大脑
+    // RAG向量知识库工具
     @Autowired
     private VectorStoreUtils vectorStoreUtils;
 
-    /**
-     * 获取通知列表
-     */
+    /** 获取通知列表 */
     @GetMapping("/list")
     public Map<String, Object> getNoticeList() {
         Map<String, Object> res = new HashMap<>();
@@ -44,9 +42,7 @@ public class SysNoticeController {
         return res;
     }
 
-    /**
-     * 新增或编辑通知
-     */
+    /** 新增或编辑通知 */
     @PostMapping("/save")
     public Map<String, Object> saveNotice(@RequestBody SysNotice notice) {
         Map<String, Object> res = new HashMap<>();
@@ -54,11 +50,10 @@ public class SysNoticeController {
             if (notice.getId() == null) {
                 notice.setCreateTime(LocalDateTime.now());
             } else {
-                // 编辑时，更新时间等操作可以在这里加
             }
             sysNoticeService.saveOrUpdate(notice);
 
-            // 如果通知状态为已发布 (1)，立刻同步进 AI 知识库
+            // 已发布的通知同步到AI知识库
             if (notice.getIsActive() != null && notice.getIsActive() == 1) {
                 String noticeText = "【企业官方通知】标题：" + notice.getTitle() + "。内容：" + notice.getContent();
                 vectorStoreUtils.addDocument(noticeText);
@@ -74,9 +69,7 @@ public class SysNoticeController {
         return res;
     }
 
-    /**
-     * 删除通知
-     */
+    /** 删除通知 */
     @DeleteMapping("/delete/{id}")
     public Map<String, Object> deleteNotice(@PathVariable Long id) {
         Map<String, Object> res = new HashMap<>();

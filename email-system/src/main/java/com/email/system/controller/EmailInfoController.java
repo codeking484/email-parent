@@ -51,15 +51,10 @@ public class EmailInfoController {
     @Autowired
     private JavaMailSender mailSender;
 
-    /**
-     * 发送器缓存：避免每次发信都重新创建 JavaMailSender 和配置 Properties
-     * key = 用户邮箱, value = 预配置好的发送器实例
-     */
+    /** 邮件发送器缓存 */
     private final ConcurrentHashMap<String, JavaMailSenderImpl> senderCache = new ConcurrentHashMap<>();
 
-    /**
-     * 1. 邮件列表隔离
-     */
+    /** 获取邮件列表 */
     @GetMapping("/list")
     public Map<String, Object> getEmailList(@RequestParam(defaultValue = "inbox") String folder,
                                             @RequestParam String currentUsername) {
@@ -93,7 +88,7 @@ public class EmailInfoController {
             wrapper.orderByDesc(EmailInfo::getSendTime);
             List<EmailInfo> list = emailInfoService.list(wrapper);
 
-            // 标记通讯录联系人：收件箱取发件人，发件箱取收件人
+            // 标记通讯录联系人
             Set<String> contactEmails = emailContactService.list(
                     new LambdaQueryWrapper<EmailContact>().eq(EmailContact::getUserId, user.getId())
             ).stream().map(c -> c.getEmail().toLowerCase().trim()).collect(Collectors.toSet());
@@ -112,9 +107,7 @@ public class EmailInfoController {
         return result;
     }
 
-    /**
-     * 2. 统计隔离
-     */
+    /** 统计邮件数据 */
     @GetMapping("/stats")
     public Map<String, Object> getStats(@RequestParam String currentUsername) {
         Map<String, Object> res = new HashMap<>();
@@ -140,9 +133,7 @@ public class EmailInfoController {
         return res;
     }
 
-    /**
-     * 3. 发送功能 (163/QQ 强力兼容版 + 发送器缓存优化 + 附件支持)
-     */
+    /** 发送邮件 */
     @PostMapping("/send")
     public Map<String, Object> sendRealEmail(
             @RequestParam String recipient,
@@ -181,7 +172,7 @@ public class EmailInfoController {
                 senderCache.put(user.getEmail(), customSender);
             }
 
-            // 使用 Jakarta Mail 原生 API 构建 MIME 邮件（multipart/mixed 确保附件可靠投递）
+            // 构建MIME邮件
             MimeMessage mimeMessage = customSender.createMimeMessage();
             mimeMessage.setFrom(new InternetAddress(user.getEmail()));
             mimeMessage.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient));
@@ -189,12 +180,12 @@ public class EmailInfoController {
 
             MimeMultipart multipart = new MimeMultipart("mixed");
 
-            // 正文
+            // 邮件正文
             MimeBodyPart textPart = new MimeBodyPart();
             textPart.setText(content, "UTF-8");
             multipart.addBodyPart(textPart);
 
-            // 附件列表
+            // 处理附件
             List<String> attachNames = new ArrayList<>();
             if (files != null && !files.isEmpty()) {
                 for (MultipartFile file : files) {
@@ -203,7 +194,6 @@ public class EmailInfoController {
                         if (fileName != null && !fileName.isEmpty()) {
                             fileName = new java.io.File(fileName).getName();
                             byte[] fileBytes = file.getBytes();
-                            // 添加到 MIME 邮件
                             MimeBodyPart attachPart = new MimeBodyPart();
                             attachPart.setDataHandler(new DataHandler(
                                     new ByteArrayDataSource(fileBytes, file.getContentType())));
@@ -218,7 +208,7 @@ public class EmailInfoController {
             mimeMessage.setContent(multipart);
             mimeMessage.saveChanges();
 
-            // 保存记录（含附件元数据）
+            // 保存邮件记录
             EmailInfo emailInfo = new EmailInfo();
             emailInfo.setUserId(user.getId());
             emailInfo.setSender(user.getEmail());
@@ -234,7 +224,6 @@ public class EmailInfoController {
             emailInfo.setIsDelete(0);
             emailInfoService.save(emailInfo);
 
-            // 异步发送
             emailInfoService.sendMimeMessageAsync(customSender, mimeMessage, user.getEmail());
 
             result.put("code", 200);
@@ -324,9 +313,7 @@ public class EmailInfoController {
         return res;
     }
 
-    /**
-     * IMAP 同步邮件（收件箱/发件箱），@Async 异步执行，接口秒回
-     */
+    /** IMAP同步邮件 */
     @PostMapping("/sync")
     public Map<String, Object> syncEmails(@RequestParam(defaultValue = "inbox") String folder,
                                           @RequestParam String currentUsername) {
@@ -349,9 +336,7 @@ public class EmailInfoController {
         return result;
     }
 
-    /**
-     * 获取邮件附件列表
-     */
+    /** 获取邮件附件列表 */
     @GetMapping("/attachments/{emailId}")
     public Map<String, Object> getAttachments(@PathVariable Long emailId, @RequestParam String currentUsername) {
         Map<String, Object> res = new HashMap<>();
@@ -372,9 +357,7 @@ public class EmailInfoController {
         return res;
     }
 
-    /**
-     * 下载邮件附件
-     */
+    /** 下载邮件附件 */
     @GetMapping("/download/{emailId}/{fileName}")
     public void downloadAttachment(@PathVariable Long emailId, @PathVariable String fileName,
                                    @RequestParam String currentUsername,
@@ -403,9 +386,7 @@ public class EmailInfoController {
         }
     }
 
-    /**
-     * 保存草稿
-     */
+    /** 保存草稿 */
     @PostMapping("/draft")
     public Map<String, Object> saveDraft(@RequestBody EmailInfo emailInfo, @RequestParam String currentUsername) {
         Map<String, Object> result = new HashMap<>();
@@ -435,9 +416,7 @@ public class EmailInfoController {
         return result;
     }
 
-    /**
-     * 发送草稿：将草稿转为正式邮件并发送
-     */
+    /** 发送草稿 */
     @PostMapping("/send-draft/{id}")
     public Map<String, Object> sendDraft(@PathVariable Long id, @RequestParam String currentUsername) {
         Map<String, Object> result = new HashMap<>();
@@ -458,7 +437,7 @@ public class EmailInfoController {
                 return result;
             }
 
-            // 获取或创建发送器
+            // 获取或创建邮件发送器
             JavaMailSenderImpl customSender = senderCache.get(user.getEmail());
             if (customSender == null) {
                 String host = user.getEmail().toLowerCase().endsWith("@163.com") ? "smtp.163.com" : "smtp.qq.com";
@@ -486,7 +465,7 @@ public class EmailInfoController {
             message.setSubject(draft.getSubject());
             message.setText(draft.getContent());
 
-            // 将草稿转为正式发送邮件
+            // 将草稿转为正式邮件
             draft.setType(1);
             draft.setSender(user.getEmail());
             draft.setSendTime(LocalDateTime.now());
@@ -507,9 +486,7 @@ public class EmailInfoController {
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("<([^>]+@[^>]+)>");
 
-    /**
-     * 从 "姓名 <email@domain>" 格式中提取纯邮箱地址，若已是纯邮箱则直接返回
-     */
+    /** 从地址字符串中提取纯邮箱地址 */
     private String extractEmail(String address) {
         if (address == null || address.isEmpty()) return null;
         Matcher m = EMAIL_PATTERN.matcher(address);

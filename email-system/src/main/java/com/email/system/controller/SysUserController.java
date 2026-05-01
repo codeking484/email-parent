@@ -13,35 +13,31 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
-/**
- * 用户控制器
- */
+/** 用户控制器 */
 @RestController
 @RequestMapping("/sys/user")
-// 核心修改：使用 originPatterns 并允许发送 Cookie (allowCredentials)，确保验证码 Session 不丢失
+// 允许跨域并携带Cookie
 @CrossOrigin(originPatterns = "*", allowCredentials = "true", maxAge = 3600)
 public class SysUserController {
 
     @Autowired
     private SysUserService sysUserService;
 
-    // 密码格式正则：6-16位，必须包含字母和数字
+    // 密码格式正则
     private static final String PWD_REGEX = "^(?=.*[0-9])(?=.*[a-zA-Z]).{6,16}$";
 
-    /**
-     * 获取注册验证码 (仅在后端控制台显示)
-     */
+    /** 获取注册验证码 */
     @GetMapping("/getConsoleCaptcha")
     public Map<String, Object> getConsoleCaptcha(HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
-        // 1. 生成 4 位随机验证码
+        // 生成4位随机验证码
         String code = String.valueOf(new Random().nextInt(8999) + 1000);
 
-        // 2. 存入 Session 供注册时校验
+        // 存入Session供校验
         session.setAttribute("reg_captcha", code);
 
-        // 3. 核心步骤：直接在后端控制台打印！
+        // 在控制台打印验证码
         System.out.println("\n" + "=".repeat(40));
         System.out.println("   [注册验证码] 收到申请，验证码为: " + code);
         System.out.println("=".repeat(40) + "\n");
@@ -51,14 +47,11 @@ public class SysUserController {
         return result;
     }
 
-    /**
-     * 登录接口
-     */
+    /** 用户登录 */
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody LoginRequest loginRequest, HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
-        // 查询用户
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(SysUser::getUsername, loginRequest.getUsername());
         SysUser sysUser = sysUserService.getOne(queryWrapper);
@@ -77,14 +70,12 @@ public class SysUserController {
         return result;
     }
 
-    /**
-     * 注册新账号接口
-     */
+    /** 用户注册 */
     @PostMapping("/register")
     public Map<String, Object> register(@RequestBody SysUser sysUser, @RequestParam String captcha, HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
-        // 1. 验证码校验 (从 Session 获取)
+        // 验证码校验
         String sessionCode = (String) session.getAttribute("reg_captcha");
         if (sessionCode == null || !sessionCode.equalsIgnoreCase(captcha)) {
             result.put("code", 400);
@@ -92,7 +83,7 @@ public class SysUserController {
             return result;
         }
 
-        // 2. 必填参数校验
+        // 必填参数校验
         if (sysUser.getUsername() == null || sysUser.getPassword() == null ||
                 sysUser.getEmail() == null || sysUser.getEmail().trim().isEmpty() ||
                 sysUser.getEmailAuthCode() == null || sysUser.getEmailAuthCode().trim().isEmpty()) {
@@ -101,14 +92,14 @@ public class SysUserController {
             return result;
         }
 
-        // 3. 密码格式校验
+        // 密码格式校验
         if (!sysUser.getPassword().matches(PWD_REGEX)) {
             result.put("code", 400);
             result.put("msg", "密码格式不正确：须为6-16位，且包含字母和数字");
             return result;
         }
 
-        // 4. 查重
+        // 用户名查重
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(SysUser::getUsername, sysUser.getUsername());
         if (sysUserService.count(queryWrapper) > 0) {
@@ -117,13 +108,13 @@ public class SysUserController {
             return result;
         }
 
-        // 5. 保存入库
+        // 保存用户
         try {
             sysUser.setRole(0);
             sysUser.setCreateTime(LocalDateTime.now());
             sysUser.setUpdateTime(LocalDateTime.now());
             if (sysUserService.save(sysUser)) {
-                session.removeAttribute("reg_captcha"); // 注册成功后销毁
+                session.removeAttribute("reg_captcha");
                 result.put("code", 200);
                 result.put("msg", "注册成功");
             } else {
@@ -137,9 +128,7 @@ public class SysUserController {
         return result;
     }
 
-    /**
-     * 修改密码接口
-     */
+    /** 修改密码 */
     @PostMapping("/updatePwd")
     public Map<String, Object> updatePwd(@RequestBody Map<String, String> params) {
         Map<String, Object> result = new HashMap<>();
@@ -169,16 +158,14 @@ public class SysUserController {
         return result;
     }
 
-    /**
-     * 找回密码接口：通过用户名+绑定邮箱验证身份，重置密码
-     */
+    /** 找回密码 */
     @PostMapping("/forgotPwd")
     public Map<String, Object> forgotPwd(@RequestBody Map<String, String> params,
                                          @RequestParam String captcha,
                                          HttpSession session) {
         Map<String, Object> result = new HashMap<>();
 
-        // 1. 验证码校验
+        // 验证码校验
         String sessionCode = (String) session.getAttribute("reg_captcha");
         if (sessionCode == null || !sessionCode.equalsIgnoreCase(captcha)) {
             result.put("code", 400);
@@ -190,21 +177,21 @@ public class SysUserController {
         String email = params.get("email");
         String newPassword = params.get("newPassword");
 
-        // 2. 参数校验
+        // 参数校验
         if (username == null || email == null || newPassword == null) {
             result.put("code", 400);
             result.put("msg", "账号、绑定邮箱和新密码均不能为空");
             return result;
         }
 
-        // 3. 密码格式校验
+        // 密码格式校验
         if (!newPassword.matches(PWD_REGEX)) {
             result.put("code", 400);
             result.put("msg", "新密码格式不正确：须为6-16位，且包含字母和数字");
             return result;
         }
 
-        // 4. 查找用户（用户名和邮箱必须同时匹配）
+        // 查找用户
         LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(SysUser::getUsername, username)
                     .eq(SysUser::getEmail, email);
@@ -216,7 +203,7 @@ public class SysUserController {
             return result;
         }
 
-        // 5. 更新密码
+        // 更新密码
         sysUser.setPassword(newPassword);
         sysUser.setUpdateTime(LocalDateTime.now());
         sysUserService.updateById(sysUser);
@@ -227,9 +214,7 @@ public class SysUserController {
         return result;
     }
 
-    /**
-     * 获取账户信息
-     */
+    /** 获取账户信息 */
     @GetMapping("/getProfile")
     public Map<String, Object> getProfile(@RequestParam String username) {
         Map<String, Object> result = new HashMap<>();
@@ -252,9 +237,7 @@ public class SysUserController {
         return result;
     }
 
-    /**
-     * 更新账户信息：绑定邮箱和SMTP授权码、手机号、个性签名
-     */
+    /** 更新账户信息 */
     @PostMapping("/updateProfile")
     public Map<String, Object> updateProfile(@RequestBody Map<String, String> params) {
         Map<String, Object> result = new HashMap<>();
