@@ -840,7 +840,7 @@
                 <el-button class="btn-glow-primary btn-bounce" icon="edit-pen" round @click="openWrite('')">撰写邮件</el-button>
                 <el-dropdown trigger="click" @command="handleAvatarCommand">
                     <span style="cursor: pointer; display: flex; align-items: center;">
-                        <el-avatar :size="35" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+                        <el-avatar :size="35" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); font-size: 15px; font-weight: 700; color: #fff;">{{ currentAdmin[0]?.toUpperCase() }}</el-avatar>
                     </span>
                     <template #dropdown>
                         <el-dropdown-menu>
@@ -1255,102 +1255,142 @@
                 </el-table>
             </div>
 
-            <div v-if="viewMode === 'profile'" style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 25px;">
+            <div v-if="viewMode === 'profile'" style="margin: 0 auto; display: flex; flex-direction: column; gap: 20px; height: calc(100vh - 120px); overflow: hidden;">
                 <!-- 个人信息头部 -->
-                <div class="table-wrap" style="padding: 0; overflow: hidden;">
-                    <div style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 45px 40px 55px; position: relative;">
-                        <div style="display: flex; align-items: center; gap: 25px;">
+                <div class="table-wrap" style="padding: 0; overflow: hidden; flex-shrink: 0;">
+                    <div style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 30px 35px 35px; position: relative;">
+                        <div style="display: flex; align-items: center; gap: 20px;">
                             <div style="position: relative;">
-                                <el-avatar :size="90" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); border: 4px solid rgba(255,255,255,0.3); font-size: 36px; font-weight: 700; color: #fff;">{{ currentAdmin[0]?.toUpperCase() }}</el-avatar>
-                                <div style="position: absolute; bottom: 2px; right: 2px; width: 14px; height: 14px; background: #22c55e; border-radius: 50%; border: 2px solid #7c3aed;"></div>
+                                <el-avatar :size="70" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); border: 3px solid rgba(255,255,255,0.3); font-size: 28px; font-weight: 700; color: #fff;">{{ currentAdmin[0]?.toUpperCase() }}</el-avatar>
+                                <div style="position: absolute; bottom: 1px; right: 1px; width: 12px; height: 12px; background: #22c55e; border-radius: 50%; border: 2px solid #7c3aed;"></div>
                             </div>
-                            <div style="color: #fff;">
-                                <h2 style="margin: 0; font-size: 26px; font-weight: 800;">{{ currentAdmin }}</h2>
-                                <p style="margin: 8px 0 0 0; opacity: 0.8; font-size: 13px;">{{ profileForm.signature || '这个人很懒，什么都没写~' }}</p>
+                            <div style="color: #fff; flex: 1;">
+                                <h2 style="margin: 0; font-size: 22px; font-weight: 800;">{{ currentAdmin }}</h2>
+                                <p style="margin: 4px 0 0 0; opacity: 0.8; font-size: 12px;">{{ profileForm.signature || '这个人很懒，什么都没写~' }}</p>
+                            </div>
+                            <div style="display: flex; gap: 15px; text-align: center;">
+                                <div style="padding: 8px 18px; background: rgba(255,255,255,0.15); border-radius: 10px;">
+                                    <div style="font-size: 18px; font-weight: 700; color: #fff;">{{ stats.sent }}</div>
+                                    <div style="font-size: 11px; color: rgba(255,255,255,0.7);">已发送</div>
+                                </div>
+                                <div style="padding: 8px 18px; background: rgba(255,255,255,0.15); border-radius: 10px;">
+                                    <div style="font-size: 18px; font-weight: 700; color: #fff;">{{ contactList.length }}</div>
+                                    <div style="font-size: 11px; color: rgba(255,255,255,0.7);">联系人</div>
+                                </div>
+                                <div style="padding: 8px 18px; background: rgba(255,255,255,0.15); border-radius: 10px;">
+                                    <div style="font-size: 18px; font-weight: 700; color: #fff;">{{ todoList.length }}</div>
+                                    <div style="font-size: 11px; color: rgba(255,255,255,0.7);">待办</div>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div style="display: flex; gap: 0; padding: 0;">
-                        <div style="flex: 1; padding: 18px 20px; text-align: center; border-right: 1px solid #f1f5f9;">
-                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">手机号码</div>
-                            <div style="font-size: 14px; font-weight: 600; color: #334155;">{{ profileForm.phone || '未绑定' }}</div>
+                        <div style="flex: 1; padding: 12px 16px; text-align: center; border-right: 1px solid #f1f5f9;">
+                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 2px;">手机号码</div>
+                            <div style="font-size: 13px; font-weight: 600; color: #334155;">{{ profileForm.phone || '未绑定' }}</div>
                         </div>
-                        <div style="flex: 1; padding: 18px 20px; text-align: center; border-right: 1px solid #f1f5f9;">
-                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">绑定邮箱</div>
-                            <div style="font-size: 14px; font-weight: 600; color: #334155;">{{ profileForm.email || '未绑定' }}</div>
+                        <div style="flex: 1; padding: 12px 16px; text-align: center; border-right: 1px solid #f1f5f9;">
+                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 2px;">绑定邮箱</div>
+                            <div style="font-size: 13px; font-weight: 600; color: #334155;">{{ profileForm.email || '未绑定' }}</div>
                         </div>
-                        <div style="flex: 1; padding: 18px 20px; text-align: center;">
-                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">账号状态</div>
-                            <div style="font-size: 14px; font-weight: 600; color: #22c55e;">正常</div>
+                        <div style="flex: 1; padding: 12px 16px; text-align: center;">
+                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 2px;">账号状态</div>
+                            <div style="font-size: 13px; font-weight: 600; color: #22c55e;">正常</div>
                         </div>
                     </div>
                 </div>
 
-                <!-- 个人信息编辑 -->
-                <div class="table-wrap" style="padding: 35px 40px;">
-                    <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
-                        <el-icon color="#6366f1"><user /></el-icon> 个人信息
-                    </h3>
-                    <el-form label-position="top" style="margin-top: 25px;">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
-                            <el-form-item label="绑定手机号">
-                                <el-input v-model="profileForm.phone" placeholder="请输入手机号码" size="large" />
-                            </el-form-item>
-                            <el-form-item label="个性签名">
-                                <el-input v-model="profileForm.signature" placeholder="写一句话介绍自己吧" size="large" />
-                            </el-form-item>
+                <!-- 下方两列布局 -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; flex: 1; min-height: 0;">
+                    <!-- 左列 -->
+                    <div style="display: flex; flex-direction: column; gap: 20px;">
+                        <!-- 个人信息编辑 -->
+                        <div class="table-wrap" style="padding: 24px 28px; flex: 1;">
+                            <h3 style="margin-top: 0; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 16px;">
+                                <el-icon color="#6366f1"><user /></el-icon> 个人信息
+                            </h3>
+                            <el-form label-position="top" style="margin-top: 16px;">
+                                <el-form-item label="绑定手机号" style="margin-bottom: 16px;">
+                                    <el-input v-model="profileForm.phone" placeholder="请输入手机号码" size="default" />
+                                </el-form-item>
+                                <el-form-item label="个性签名" style="margin-bottom: 16px;">
+                                    <el-input v-model="profileForm.signature" placeholder="写一句话介绍自己吧" size="default" />
+                                </el-form-item>
+                                <div style="display: flex; justify-content: flex-end;">
+                                    <el-button class="btn-glow-primary" size="default" style="padding: 0 28px; border-radius: 8px; font-weight: bold;" @click="submitUpdateProfile">保存</el-button>
+                                </div>
+                            </el-form>
                         </div>
-                        <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
-                            <el-button class="btn-glow-primary" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold;" @click="submitUpdateProfile">
-                                保存个人信息
-                            </el-button>
+                        <!-- 通知偏好 -->
+                        <div class="table-wrap" style="padding: 24px 28px;">
+                            <h3 style="margin-top: 0; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 16px;">
+                                <el-icon color="#f59e0b"><bell /></el-icon> 通知偏好
+                            </h3>
+                            <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 14px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div>
+                                        <div style="font-size: 14px; font-weight: 500; color: #334155;">新邮件提醒</div>
+                                        <div style="font-size: 12px; color: #94a3b8;">收到新邮件时弹出通知</div>
+                                    </div>
+                                    <el-switch v-model="notifySettings.email" active-color="#4f46e5" />
+                                </div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div>
+                                        <div style="font-size: 14px; font-weight: 500; color: #334155;">企业通知提醒</div>
+                                        <div style="font-size: 12px; color: #94a3b8;">发布新企业通知时提醒</div>
+                                    </div>
+                                    <el-switch v-model="notifySettings.notice" active-color="#4f46e5" />
+                                </div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div>
+                                        <div style="font-size: 14px; font-weight: 500; color: #334155;">待办到期提醒</div>
+                                        <div style="font-size: 12px; color: #94a3b8;">待办事项到期前推送提醒</div>
+                                    </div>
+                                    <el-switch v-model="notifySettings.todo" active-color="#4f46e5" />
+                                </div>
+                            </div>
                         </div>
-                    </el-form>
-                </div>
-
-                <!-- 安全设置 -->
-                <div class="table-wrap" style="padding: 35px 40px;">
-                    <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
-                        <el-icon color="#4f46e5"><Lock /></el-icon> 安全设置：修改账号密码
-                    </h3>
-                    <el-form label-position="top" style="margin-top: 25px;">
-                        <el-form-item label="当前原密码" style="margin-bottom: 25px;">
-                            <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="请输入当前使用的密码" size="large" />
-                        </el-form-item>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
-                            <el-form-item label="设置新密码">
-                                <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="请输入新的登录密码" size="large" />
-                            </el-form-item>
-                            <el-form-item label="确认新密码">
-                                <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" size="large" />
-                            </el-form-item>
+                    </div>
+                    <!-- 右列 -->
+                    <div style="display: flex; flex-direction: column; gap: 20px;">
+                        <!-- 安全设置 -->
+                        <div class="table-wrap" style="padding: 24px 28px; flex: 1;">
+                            <h3 style="margin-top: 0; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 16px;">
+                                <el-icon color="#4f46e5"><Lock /></el-icon> 安全设置
+                            </h3>
+                            <el-form label-position="top" style="margin-top: 16px;">
+                                <el-form-item label="当前密码" style="margin-bottom: 14px;">
+                                    <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="当前使用的密码" size="default" />
+                                </el-form-item>
+                                <el-form-item label="新密码" style="margin-bottom: 14px;">
+                                    <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="请输入新的登录密码" size="default" />
+                                </el-form-item>
+                                <el-form-item label="确认新密码" style="margin-bottom: 14px;">
+                                    <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" size="default" />
+                                </el-form-item>
+                                <div style="display: flex; justify-content: flex-end;">
+                                    <el-button class="btn-glow-danger" size="default" style="padding: 0 28px; border-radius: 8px; font-weight: bold;" @click="submitUpdatePassword">修改密码</el-button>
+                                </div>
+                            </el-form>
                         </div>
-                        <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
-                            <el-button class="btn-glow-primary" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdatePassword">
-                                保存新密码并重新登录
-                            </el-button>
+                        <!-- 邮件配置 -->
+                        <div class="table-wrap" style="padding: 24px 28px;">
+                            <h3 style="margin-top: 0; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 8px; color: #1e293b; font-size: 16px;">
+                                <el-icon color="#10b981"><Message /></el-icon> 邮件配置
+                            </h3>
+                            <el-form label-position="top" style="margin-top: 16px;">
+                                <el-form-item label="邮箱地址" style="margin-bottom: 14px;">
+                                    <el-input v-model="profileForm.email" placeholder="如 example@163.com" size="default" />
+                                </el-form-item>
+                                <el-form-item label="SMTP/IMAP 授权码" style="margin-bottom: 14px;">
+                                    <el-input v-model="profileForm.emailAuthCode" type="password" show-password placeholder="邮箱授权码（非登录密码）" size="default" />
+                                </el-form-item>
+                                <div style="display: flex; justify-content: flex-end;">
+                                    <el-button class="btn-glow-success" size="default" style="padding: 0 28px; border-radius: 8px; font-weight: bold;" @click="submitUpdateProfile">保存配置</el-button>
+                                </div>
+                            </el-form>
                         </div>
-                    </el-form>
-                </div>
-
-                <!-- 邮件配置 -->
-                <div class="table-wrap" style="padding: 35px 40px;">
-                    <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
-                        <el-icon color="#10b981"><Message /></el-icon> 邮件配置：绑定邮箱与授权码
-                    </h3>
-                    <el-form label-position="top" style="margin-top: 25px;">
-                        <el-form-item label="绑定邮箱地址" style="margin-bottom: 25px;">
-                            <el-input v-model="profileForm.email" placeholder="请输入您的邮箱地址（如 example@163.com）" size="large" />
-                        </el-form-item>
-                        <el-form-item label="SMTP/IMAP 授权码">
-                            <el-input v-model="profileForm.emailAuthCode" type="password" show-password placeholder="请输入邮箱授权码（非邮箱登录密码）" size="large" />
-                        </el-form-item>
-                        <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
-                            <el-button class="btn-glow-success" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold; letter-spacing: 1px;" @click="submitUpdateProfile">
-                                更新邮件配置
-                            </el-button>
-                        </div>
-                    </el-form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1580,6 +1620,7 @@
             const contactEditVisible = ref(false);
             const contactEditForm = ref({ id: null, name: '', email: '', phone: '', remark: '' });
             const profileForm = ref({ email: '', emailAuthCode: '', phone: '', signature: '' });
+            const notifySettings = reactive({ email: true, notice: true, todo: true });
             const todoList = ref([]);
 
             const noticeList = ref([]);
@@ -2250,7 +2291,7 @@
                 detailVisible, currentMail, openDetail,
                 noticeList, noticeDetailVisible, noticeEditVisible, currentNotice, noticeForm,
                 syncLoading, syncResult, manualSync,
-                contactEditVisible, contactEditForm, profileForm,
+                contactEditVisible, contactEditForm, profileForm, notifySettings,
 
                 // 搜索和过滤
                 emailSearchKeyword, contactSearchKeyword, noticeSearchKeyword, todoSearchKeyword,
