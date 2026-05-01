@@ -132,7 +132,7 @@ public class EmailInfoController {
             res.put("code", 200);
             res.put("total", emailInfoService.count(baseWrapper));
             res.put("sent", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getType, 1)));
-            res.put("unread", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getType, 0)));
+            res.put("unread", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getType, 0).eq(EmailInfo::getStatus, 0)));
             res.put("stars", emailInfoService.count(baseWrapper.clone().eq(EmailInfo::getIsStar, 1)));
         } catch (Exception e) {
             res.put("code", 500);

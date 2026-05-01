@@ -522,12 +522,6 @@
             display: flex;
             align-items: center;
             gap: 14px;
-            margin-bottom: 16px;
-            padding: 14px 20px;
-            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
         }
         .sync-bar .el-button { font-weight: 600; }
 
@@ -947,13 +941,10 @@
 
                 <div class="bottom-row">
                     <div class="table-wrap">
-                        <h4 style="margin: 0 0 15px 0; display: flex; justify-content: space-between; align-items: center;">
-                            待办任务备忘
+                        <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                            <h4 style="margin: 0; white-space: nowrap;">待办任务备忘</h4>
+                            <el-input v-model="todoSearchKeyword" placeholder="搜索待办事项..." clearable size="small" prefix-icon="search" style="flex: 1;" />
                             <el-button type="primary" icon="plus" size="small" circle @click="addTodo"></el-button>
-                        </h4>
-                        <!-- 搜索框 -->
-                        <div style="margin-bottom: 12px;">
-                            <el-input v-model="todoSearchKeyword" placeholder="搜索待办事项..." clearable size="small" prefix-icon="search" />
                         </div>
                         <el-scrollbar style="flex: 1;">
                             <div v-for="(todo, index) in filteredTodoList" :key="index" class="todo-item">
@@ -978,7 +969,7 @@
                     <div class="table-wrap">
                         <h4 style="margin: 0 0 15px 0;">快速联系</h4>
                         <el-scrollbar style="flex: 1;">
-                            <div v-for="c in contactList" :key="c.id" style="display:flex; align-items:center; gap:15px; padding:10px 0; border-bottom:1px solid #f1f5f9">
+                            <div v-for="c in filteredContactList" :key="c.id" style="display:flex; align-items:center; gap:15px; padding:10px 0; border-bottom:1px solid #f1f5f9">
                                 <el-avatar :size="30" style="background: #e2e8f0; color: #475569">{{c.name[0]}}</el-avatar>
                                 <div style="flex:1"><div style="font-size:13px; font-weight:bold;">{{c.name}}</div><div style="font-size:11px; color:#94a3b8;">{{c.email}}</div></div>
                                 <el-button icon="promotion" link @click="openWrite(c.email)"></el-button>
@@ -1166,7 +1157,23 @@
                     </div>
                     <el-button class="btn-glow-primary" icon="plus" @click="openNoticeEdit()" v-if="currentAdmin === 'admin'">发布新通知</el-button>
                 </div>
+                <!-- 通知批量操作栏 -->
+                <div class="batch-bar" v-if="checkedNoticeIds.size > 0">
+                    <el-checkbox :model-value="isAllNoticeSelected" @change="selectAllNotices" :indeterminate="isNoticeIndeterminate" />
+                    <span class="batch-count">已选 {{ checkedNoticeIds.size }} 条</span>
+                    <div style="flex: 1;"></div>
+                    <el-button icon="delete" class="btn-glow-danger" size="small" @click="batchDeleteNotices">批量删除</el-button>
+                    <el-button type="info" plain size="small" @click="checkedNoticeIds.clear()">取消选择</el-button>
+                </div>
                 <el-table :data="filteredNoticeList" stripe style="width: 100%" height="calc(100vh - 300px)" table-layout="fixed" :row-class-name="noticeRowClass">
+                    <el-table-column width="50" align="center">
+                        <template #header>
+                            <el-checkbox :model-value="isAllNoticeSelected" @change="selectAllNotices" :indeterminate="isNoticeIndeterminate" />
+                        </template>
+                        <template #default="scope">
+                            <el-checkbox :model-value="checkedNoticeIds.has(scope.row.id)" @change="(val) => toggleNoticeCheck(scope.row, val)" />
+                        </template>
+                    </el-table-column>
                     <el-table-column prop="title" label="通知标题" min-width="250">
                         <template #default="scope">
                             <span class="mail-subject" style="font-weight: 600;" @click="openNoticeDetail(scope.row)" :style="scope.row.importance === 1 ? 'color:#dc2626;' : ''">
@@ -1197,10 +1204,32 @@
             </div>
 
             <div v-if="viewMode === 'todo'" class="table-wrap">
-                <div style="margin-bottom: 20px;">
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+                        <el-input v-model="todoSearchKeyword" placeholder="搜索待办事项..." clearable style="width: 300px;" size="default" />
+                        <el-button type="primary" icon="search" @click="handleTodoSearch">搜索</el-button>
+                    </div>
                     <el-button class="btn-glow-primary" icon="plus" @click="addTodo">新增待办</el-button>
                 </div>
-                <el-table :data="todoList" table-layout="fixed">
+                <!-- 待办批量操作栏 -->
+                <div class="batch-bar" v-if="checkedTodoIds.size > 0">
+                    <el-checkbox :model-value="isAllTodoSelected" @change="selectAllTodos" :indeterminate="isTodoIndeterminate" />
+                    <span class="batch-count">已选 {{ checkedTodoIds.size }} 条</span>
+                    <div style="flex: 1;"></div>
+                    <el-button icon="check" class="btn-glow-success" size="small" @click="batchToggleTodos(1)">批量完成</el-button>
+                    <el-button icon="refresh-left" class="btn-glow-warning" size="small" @click="batchToggleTodos(0)">批量撤销</el-button>
+                    <el-button icon="delete" class="btn-glow-danger" size="small" @click="batchDeleteTodos">批量删除</el-button>
+                    <el-button type="info" plain size="small" @click="checkedTodoIds.clear()">取消选择</el-button>
+                </div>
+                <el-table :data="filteredTodoList" table-layout="fixed">
+                    <el-table-column width="50" align="center">
+                        <template #header>
+                            <el-checkbox :model-value="isAllTodoSelected" @change="selectAllTodos" :indeterminate="isTodoIndeterminate" />
+                        </template>
+                        <template #default="scope">
+                            <el-checkbox :model-value="checkedTodoIds.has(scope.row.id)" @change="(val) => toggleTodoCheck(scope.row, val)" />
+                        </template>
+                    </el-table-column>
                     <el-table-column prop="text" label="待办内容" min-width="300"></el-table-column>
                     <el-table-column prop="done" label="状态" width="120" align="center">
                         <template #default="scope">
@@ -1506,6 +1535,12 @@
             const noticeEditVisible = ref(false);
             const currentNotice = ref({});
             const noticeForm = ref({ id: null, title: '', content: '', isActive: 1, importance: 0 });
+            const checkedNoticeIds = reactive(new Set());
+            const isAllNoticeSelected = computed(() => noticeList.value.length > 0 && checkedNoticeIds.size === noticeList.value.length);
+            const isNoticeIndeterminate = computed(() => checkedNoticeIds.size > 0 && checkedNoticeIds.size < noticeList.value.length);
+            const checkedTodoIds = reactive(new Set());
+            const isAllTodoSelected = computed(() => todoList.value.length > 0 && checkedTodoIds.size === todoList.value.length);
+            const isTodoIndeterminate = computed(() => checkedTodoIds.size > 0 && checkedTodoIds.size < todoList.value.length);
 
             // ====== 新增：同步相关状态 ======
             const syncLoading = ref(false);
@@ -1529,6 +1564,7 @@
                 viewMode.value = 'notice';
                 activeMenu.value = 'notice';
                 currentPageTitle.value = '企业通知管理';
+                checkedNoticeIds.clear();
                 fetchNotices();
             };
 
@@ -1574,6 +1610,50 @@
                     ElMessage.success('删除成功');
                     fetchNotices();
                 } catch (e) { ElMessage.error('删除失败'); }
+            };
+
+            const toggleNoticeCheck = (row, checked) => {
+                if (checked) checkedNoticeIds.add(row.id); else checkedNoticeIds.delete(row.id);
+            };
+            const selectAllNotices = (checked) => {
+                if (checked) { noticeList.value.forEach(n => checkedNoticeIds.add(n.id)); }
+                else { checkedNoticeIds.clear(); }
+            };
+            const batchDeleteNotices = async () => {
+                await ElMessageBox.confirm(`确定删除选中的 ${checkedNoticeIds.size} 条通知？`, '提示', { type: 'warning' });
+                for (const id of checkedNoticeIds) {
+                    try { await axios.delete(`http://localhost:8081/api/notice/delete/${id}`); } catch(e) {}
+                }
+                checkedNoticeIds.clear();
+                ElMessage.success('批量删除完成');
+                fetchNotices();
+            };
+
+            const toggleTodoCheck = (row, checked) => {
+                if (checked) checkedTodoIds.add(row.id); else checkedTodoIds.delete(row.id);
+            };
+            const selectAllTodos = (checked) => {
+                if (checked) { todoList.value.forEach(t => checkedTodoIds.add(t.id)); }
+                else { checkedTodoIds.clear(); }
+            };
+            const batchDeleteTodos = async () => {
+                await ElMessageBox.confirm(`确定删除选中的 ${checkedTodoIds.size} 条待办？`, '提示', { type: 'warning' });
+                for (const id of checkedTodoIds) {
+                    try { await axios.delete(`http://localhost:8081/api/todo/delete/${id}`); } catch(e) {}
+                }
+                checkedTodoIds.clear();
+                ElMessage.success('批量删除完成');
+                fetchTodos();
+            };
+            const batchToggleTodos = async (doneVal) => {
+                for (const id of checkedTodoIds) {
+                    const todo = todoList.value.find(t => t.id === id);
+                    if (todo) {
+                        try { await axios.post('http://localhost:8081/api/todo/updateStatus', { id: todo.id, done: doneVal }); todo.done = doneVal; } catch(e) {}
+                    }
+                }
+                checkedTodoIds.clear();
+                ElMessage.success(doneVal === 1 ? '批量完成' : '批量撤销');
             };
 
             const openDetail = async (row) => {
@@ -1805,7 +1885,7 @@
                 writeVisible.value = true;
             };
 
-            const goTodo = () => { viewMode.value = 'todo'; activeMenu.value = 'todo'; currentPageTitle.value = '待办事项管理'; fetchTodos(); };
+            const goTodo = () => { viewMode.value = 'todo'; activeMenu.value = 'todo'; currentPageTitle.value = '待办事项管理'; checkedTodoIds.clear(); fetchTodos(); };
 
             const goMail = async (folder) => {
                 viewMode.value = 'mail'; activeMenu.value = folder;
@@ -2032,7 +2112,7 @@
                 } catch (e) { /* 取消操作 */ }
             };
 
-            const editDraft = (row) => {
+            const editDraft = async (row) => {
                 mailForm.value = {
                     id: row.id,
                     recipient: row.recipient || '',
@@ -2040,6 +2120,10 @@
                     content: row.content || ''
                 };
                 writeVisible.value = true;
+                if (row.status === 0) {
+                    row.status = 1;
+                    await axios.post(`http://localhost:8081/api/email/info/read/${row.id}`);
+                }
             };
 
             // 搜索处理函数
@@ -2050,6 +2134,9 @@
                 // 搜索逻辑已通过 computed 自动处理
             };
             const handleNoticeSearch = () => {
+                // 搜索逻辑已通过 computed 自动处理
+            };
+            const handleTodoSearch = () => {
                 // 搜索逻辑已通过 computed 自动处理
             };
 
@@ -2116,7 +2203,10 @@
                 saveDraft, sendDraft, deleteDraft, editDraft,
                 checkedContactIds, isAllContactSelected, isContactIndeterminate, toggleContactCheck, selectAllContacts, groupSend,
                 checkedEmailIds, isAllSelected, isIndeterminate, toggleEmailCheck, selectAllEmails,
-                handleSelectionChange, batchTrashMails, batchStarMails, batchHardDeleteMails
+                handleSelectionChange, batchTrashMails, batchStarMails, batchHardDeleteMails,
+                checkedNoticeIds, isAllNoticeSelected, isNoticeIndeterminate, toggleNoticeCheck, selectAllNotices, batchDeleteNotices,
+                checkedTodoIds, isAllTodoSelected, isTodoIndeterminate, toggleTodoCheck, selectAllTodos, batchDeleteTodos, batchToggleTodos,
+                handleTodoSearch
             };
         }
     });
