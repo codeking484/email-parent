@@ -297,6 +297,8 @@
         .el-table {
             --el-table-border-color: #f1f5f9;
             font-size: 13px;
+            border-radius: 12px;
+            overflow: hidden;
         }
         .el-table th.el-table__cell {
             background: #f8fafc;
@@ -308,10 +310,22 @@
         }
         .el-table .cell { white-space: nowrap !important; }
         .el-table tr.row-unread { background-color: #dbeafe !important; }
-        .el-table tr.row-unread > td { border-bottom-color: #bfdbfe !important; }
+        .el-table tr.row-unread > td { background-color: #dbeafe !important; border-bottom-color: #bfdbfe !important; }
         .el-table tr.row-unread:hover > td { background-color: #bfdbfe !important; }
+        .el-table tr.row-read { background-color: #ffffff !important; }
+        .el-table tr.row-read > td { background-color: #ffffff !important; }
+        .el-table tr.row-read:hover > td { background-color: #f8fafc !important; }
         .star-on { color: #f59e0b !important; }
         .el-tooltip__trigger:focus { outline: none; }
+        .el-table .el-button-group {
+            display: flex;
+            gap: 4px;
+        }
+        .el-table .el-button-group .el-button {
+            margin-left: 0 !important;
+            border-radius: 6px !important;
+            padding: 6px 10px !important;
+        }
 
         /* 通讯录联系人 / 陌生邮件 视觉标识 */
         .contact-tag {
@@ -332,18 +346,6 @@
             background: #f1f5f9;
             color: #94a3b8;
             border: 1px solid #e2e8f0;
-        }
-        .el-table tr.row-contact > td {
-            background-color: #f0fdf4 !important;
-        }
-        .el-table tr.row-contact:hover > td {
-            background-color: #dcfce7 !important;
-        }
-        .el-table tr.row-stranger > td {
-            background-color: #ffffff !important;
-        }
-        .el-table tr.row-stranger:hover > td {
-            background-color: #f8fafc !important;
         }
 
         /* 同步按钮区域样式 */
@@ -386,19 +388,29 @@
         .batch-bar {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 16px;
             margin-bottom: 14px;
-            padding: 10px 16px;
-            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            border-radius: 14px;
+            border: 1px solid #c7d2fe;
+            box-shadow: 0 4px 12px rgba(99,102,241,0.15);
             animation: fadeInDown 0.3s ease;
         }
         .batch-bar .batch-count {
             font-size: 13px;
             font-weight: 600;
-            color: #6366f1;
+            color: #4f46e5;
             min-width: 80px;
+            padding: 4px 12px;
+            background: rgba(99,102,241,0.1);
+            border-radius: 20px;
+        }
+        .batch-bar .el-button {
+            padding: 8px 16px !important;
+            border-radius: 8px !important;
+            font-weight: 500 !important;
+            font-size: 13px !important;
         }
         @keyframes fadeInDown {
             from { opacity: 0; transform: translateY(-8px); }
@@ -742,14 +754,15 @@
                 <div class="batch-bar" v-if="checkedEmailIds.size > 0">
                     <el-checkbox :model-value="isAllSelected" @change="selectAllEmails" :indeterminate="isIndeterminate" />
                     <span class="batch-count">已选 {{ checkedEmailIds.size }} 封</span>
+                    <div style="flex: 1;"></div>
                     <template v-if="activeMenu !== 'trash'">
-                        <el-tooltip content="批量收藏"><el-button icon="star-filled" class="btn-glow-warning" size="small" @click="batchStarMails">批量收藏</el-button></el-tooltip>
-                        <el-tooltip content="批量删除"><el-button icon="delete" class="btn-glow-danger" size="small" @click="batchTrashMails">批量删除</el-button></el-tooltip>
+                        <el-button icon="star-filled" class="btn-glow-warning" size="small" @click="batchStarMails">批量收藏</el-button>
+                        <el-button icon="delete" class="btn-glow-danger" size="small" @click="batchTrashMails">批量删除</el-button>
                     </template>
                     <template v-else>
-                        <el-tooltip content="批量彻底删除"><el-button icon="delete-filled" class="btn-glow-danger" size="small" @click="batchHardDeleteMails">彻底删除</el-button></el-tooltip>
+                        <el-button icon="delete-filled" class="btn-glow-danger" size="small" @click="batchHardDeleteMails">彻底删除</el-button>
                     </template>
-                    <el-button link size="small" @click="checkedEmailIds.clear()">取消选择</el-button>
+                    <el-button type="info" plain size="small" @click="checkedEmailIds.clear()">取消选择</el-button>
                 </div>
                 <!-- ====== 邮件表格 ====== -->
                 <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="tableRowClass" @selection-change="handleSelectionChange">
@@ -781,11 +794,11 @@
                         </el-table-column>
                         <el-table-column label="操作" width="180" align="center" fixed="right">
                             <template #default="scope">
-                                <el-button-group>
-                                    <el-tooltip content="编辑"><el-button icon="edit" size="small" @click="editDraft(scope.row)" /></el-tooltip>
-                                    <el-tooltip content="发送"><el-button icon="promotion" type="primary" size="small" @click="sendDraft(scope.row.id)" /></el-tooltip>
-                                    <el-tooltip content="删除"><el-button icon="delete" type="danger" size="small" @click="deleteDraft(scope.row.id)" /></el-tooltip>
-                                </el-button-group>
+                                <div style="display: flex; gap: 4px; justify-content: center;">
+                                    <el-tooltip content="编辑" placement="top"><el-button icon="edit" size="small" style="border-radius: 6px;" @click="editDraft(scope.row)" /></el-tooltip>
+                                    <el-tooltip content="发送" placement="top"><el-button icon="promotion" type="primary" size="small" style="border-radius: 6px;" @click="sendDraft(scope.row.id)" /></el-tooltip>
+                                    <el-tooltip content="删除" placement="top"><el-button icon="delete" type="danger" size="small" style="border-radius: 6px;" @click="deleteDraft(scope.row.id)" /></el-tooltip>
+                                </div>
                             </template>
                         </el-table-column>
                     </template>
@@ -819,14 +832,16 @@
                         </el-table-column>
                         <el-table-column label="操作" width="140" align="center" fixed="right">
                             <template #default="scope">
-                                <el-button-group v-if="activeMenu !== 'trash'">
-                                    <el-tooltip content="智能拟稿"><el-button icon="magic-stick" type="primary" plain size="small" @click="fetchAiReply(scope.row)" /></el-tooltip>
-                                    <el-tooltip content="移入回收站"><el-button icon="delete" type="danger" plain size="small" @click="trashMail(scope.row.id)" /></el-tooltip>
-                                </el-button-group>
-                                <el-button-group v-else>
-                                    <el-tooltip content="还原邮件"><el-button icon="refresh-left" type="success" plain size="small" @click="restoreMail(scope.row.id)" /></el-tooltip>
-                                    <el-tooltip content="彻底删除"><el-button icon="delete" type="danger" size="small" @click="hardDeleteMail(scope.row.id)" /></el-tooltip>
-                                </el-button-group>
+                                <div style="display: flex; gap: 4px; justify-content: center;">
+                                    <template v-if="activeMenu !== 'trash'">
+                                        <el-tooltip content="智能拟稿" placement="top"><el-button icon="magic-stick" type="primary" plain size="small" style="border-radius: 6px;" @click="fetchAiReply(scope.row)" /></el-tooltip>
+                                        <el-tooltip content="移入回收站" placement="top"><el-button icon="delete" type="danger" plain size="small" style="border-radius: 6px;" @click="trashMail(scope.row.id)" /></el-tooltip>
+                                    </template>
+                                    <template v-else>
+                                        <el-tooltip content="还原邮件" placement="top"><el-button icon="refresh-left" type="success" plain size="small" style="border-radius: 6px;" @click="restoreMail(scope.row.id)" /></el-tooltip>
+                                        <el-tooltip content="彻底删除" placement="top"><el-button icon="delete" type="danger" size="small" style="border-radius: 6px;" @click="hardDeleteMail(scope.row.id)" /></el-tooltip>
+                                    </template>
+                                </div>
                             </template>
                         </el-table-column>
                     </template>
@@ -1023,25 +1038,33 @@
         </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="邮件详情" width="700px">
+    <el-dialog v-model="detailVisible" title="邮件详情" width="700px" :close-on-click-modal="true">
         <div v-if="currentMail" style="padding: 10px 0;">
-            <h2 style="margin: 0 0 10px; font-size: 20px; color: #1e293b;">{{ currentMail.subject }}</h2>
-            <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid #e2e8f0; margin-bottom:14px; font-size:13px; color:#64748b;">
-                <div>
-                    <strong style="color:#334155;">{{ activeMenu === 'sent' ? '收件人' : '发件人' }}：</strong>
-                    {{ activeMenu === 'sent' ? currentMail.recipient : currentMail.sender }}
+            <div style="margin-bottom: 20px;">
+                <h2 style="margin: 0 0 12px; font-size: 22px; color: #1e293b; font-weight: 700; line-height: 1.4;">{{ currentMail.subject || '(无主题)' }}</h2>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding: 12px 16px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 10px; font-size:13px; color:#64748b;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <el-icon style="color: #6366f1;"><user /></el-icon>
+                        <strong style="color:#334155;">{{ activeMenu === 'sent' ? '收件人' : '发件人' }}：</strong>
+                        <span style="color: #4f46e5; font-weight: 500;">{{ activeMenu === 'sent' ? currentMail.recipient : currentMail.sender }}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 4px;">
+                        <el-icon style="color: #94a3b8;"><clock /></el-icon>
+                        {{ formatTime(currentMail.sendTime) }}
+                    </div>
                 </div>
-                <div>{{ formatTime(currentMail.sendTime) }}</div>
             </div>
             <div class="mail-body" v-html="currentMail.content || '<p style=\'color:#94a3b8\'>（暂无正文内容）</p>'"></div>
             <!-- 附件区域 -->
-            <div v-if="attachFiles.length > 0" style="margin-top:16px; padding-top:14px; border-top:1px solid #e2e8f0;">
-                <div style="font-size:13px; font-weight:600; color:#475569; margin-bottom:8px;">
-                    <el-icon style="margin-right:4px;"><paperclip /></el-icon>附件 ({{ attachFiles.length }})
+            <div v-if="attachFiles.length > 0" style="margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0;">
+                <div style="font-size:13px; font-weight:600; color:#475569; margin-bottom:10px; display: flex; align-items: center; gap: 6px;">
+                    <el-icon style="color: #6366f1;"><paperclip /></el-icon>
+                    附件 ({{ attachFiles.length }})
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                    <el-tag v-for="(f, i) in attachFiles" :key="i" closable type="info" style="cursor:pointer;"
+                    <el-tag v-for="(f, i) in attachFiles" :key="i" closable type="info" style="cursor:pointer; border-radius: 6px; padding: 6px 12px;"
                         @click="downloadAttachment(currentMail.id, f)" @close="downloadAttachment(currentMail.id, f)">
+                        <el-icon style="margin-right: 4px;"><document /></el-icon>
                         {{ f }}
                     </el-tag>
                 </div>
@@ -1049,24 +1072,34 @@
         </div>
         <template #footer>
             <div style="display:flex; gap:12px; justify-content:flex-end;">
-                <el-button @click="detailVisible = false">关 闭</el-button>
-                <el-button class="btn-glow-info" icon="chat-line-round" @click="manualReply(currentMail); detailVisible = false">手动回复</el-button>
-                <el-button class="btn-glow-primary" icon="magic-stick" @click="fetchAiReply(currentMail); detailVisible = false">智能回复</el-button>
+                <el-button @click="detailVisible = false" style="border-radius: 8px;">关 闭</el-button>
+                <el-button class="btn-glow-info" icon="chat-line-round" style="border-radius: 8px;" @click="manualReply(currentMail); detailVisible = false">手动回复</el-button>
+                <el-button class="btn-glow-primary" icon="magic-stick" style="border-radius: 8px;" @click="fetchAiReply(currentMail); detailVisible = false">智能回复</el-button>
             </div>
         </template>
     </el-dialog>
 
-    <el-dialog v-model="noticeDetailVisible" title="官方通知文件" width="600px">
+    <el-dialog v-model="noticeDetailVisible" title="官方通知文件" width="600px" :close-on-click-modal="true">
         <div v-if="currentNotice" style="padding: 10px 0;">
-            <h2 style="margin-top: 0; margin-bottom: 15px; font-size: 20px; text-align: center;" :style="currentNotice.importance === 1 ? 'color:#dc2626;' : 'color:#1e293b;'">{{ currentNotice.title }}</h2>
-            <div style="text-align: center; padding-bottom: 15px; border-bottom: 1px dashed #e2e8f0; margin-bottom: 20px; font-size: 13px; color: #64748b;">
-                发布时间：{{ formatTime(currentNotice.createTime) }}
+            <div style="text-align: center; margin-bottom: 20px;">
+                <h2 style="margin: 0 0 12px; font-size: 22px; font-weight: 700; line-height: 1.4;" :style="currentNotice.importance === 1 ? 'color:#dc2626;' : 'color:#1e293b;'">
+                    <el-icon v-if="currentNotice.importance === 1" style="color: #dc2626; margin-right: 8px;"><warning /></el-icon>
+                    {{ currentNotice.title }}
+                </h2>
+                <div style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 20px; font-size: 13px; color: #64748b;">
+                    <el-icon style="color: #94a3b8;"><clock /></el-icon>
+                    发布时间：{{ formatTime(currentNotice.createTime) }}
+                </div>
             </div>
-            <div style="font-size: 15px; line-height: 1.8; color: #334155; white-space: pre-wrap;">
-                {{ currentNotice.content }}
+            <div style="padding: 20px; background: #fafafa; border-radius: 12px; border: 1px solid #f1f5f9;">
+                <div style="font-size: 15px; line-height: 1.8; color: #334155; white-space: pre-wrap;">
+                    {{ currentNotice.content }}
+                </div>
             </div>
         </div>
-        <template #footer><el-button @click="noticeDetailVisible = false">关 闭</el-button></template>
+        <template #footer>
+            <el-button @click="noticeDetailVisible = false" style="border-radius: 8px;">关 闭</el-button>
+        </template>
     </el-dialog>
 
     <el-dialog v-model="noticeEditVisible" :title="noticeForm.id ? '编辑通知' : '发布新通知'" width="600px">
@@ -1673,11 +1706,10 @@
                 return c.replace(/\s+/g, ' ').replace(/<\/?[^>]+>/g, '').trim().substring(0, 80);
             };
 
-            // 表格行样式：未读蓝色背景优先，已读白色
+            // 表格行样式：未读蓝色背景，已读白色背景
             const tableRowClass = ({ row }) => {
                 if (row.status === 0) return 'row-unread';
-                if (row.isContact === 1) return 'row-contact';
-                return 'row-stranger';
+                return 'row-read';
             };
 
             onMounted(() => {
