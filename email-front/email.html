@@ -47,16 +47,6 @@
             color: #cbd5e1;
             box-shadow: 4px 0 30px rgba(0,0,0,0.2);
             z-index: 10;
-            position: relative;
-        }
-        .sidebar::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            width: 1px;
-            background: linear-gradient(180deg, transparent, rgba(99,102,241,0.3), transparent);
         }
         .logo {
             height: 72px;
@@ -68,16 +58,6 @@
             color: #fff;
             border-bottom: 1px solid rgba(255,255,255,0.06);
             letter-spacing: -0.5px;
-            position: relative;
-        }
-        .logo::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 20px;
-            right: 20px;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(99,102,241,0.4), transparent);
         }
         .logo span {
             background: linear-gradient(135deg, #6366f1, #8b5cf6, #a78bfa);
@@ -99,15 +79,6 @@
             font-weight: 700;
             letter-spacing: 1.5px;
             text-transform: uppercase;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .menu-group-title::after {
-            content: '';
-            flex: 1;
-            height: 1px;
-            background: linear-gradient(90deg, rgba(255,255,255,0.1), transparent);
         }
         .el-menu-item {
             height: 44px !important;
@@ -116,35 +87,16 @@
             color: #94a3b8 !important;
             font-size: 14px;
             transition: all 0.2s ease;
-            position: relative;
-            overflow: hidden;
-        }
-        .el-menu-item::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(90deg, rgba(99,102,241,0.1), transparent);
-            opacity: 0;
-            transition: opacity 0.2s ease;
         }
         .el-menu-item:hover {
             background: rgba(255,255,255,0.06) !important;
             color: #e2e8f0 !important;
-        }
-        .el-menu-item:hover::before {
-            opacity: 1;
         }
         .el-menu-item.is-active {
             background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(139,92,246,0.15)) !important;
             color: #a5b4fc !important;
             font-weight: 600;
             box-shadow: inset 3px 0 0 var(--sm-primary);
-        }
-        .el-menu-item.is-active::before {
-            opacity: 1;
         }
 
         .logout-item:hover {
@@ -159,16 +111,6 @@
             padding: 18px;
             border-top: 1px solid rgba(255,255,255,0.06);
             background: rgba(0,0,0,0.2);
-            position: relative;
-        }
-        .ai-status::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 20px;
-            right: 20px;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(99,102,241,0.3), transparent);
         }
         .ai-chip {
             background: rgba(99,102,241,0.08);
@@ -180,27 +122,12 @@
             gap: 12px;
             cursor: pointer;
             transition: all 0.3s ease;
-            position: relative;
-            overflow: hidden;
-        }
-        .ai-chip::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
-            transition: left 0.5s ease;
         }
         .ai-chip:hover {
             border-color: rgba(99,102,241,0.4);
             box-shadow: 0 0 25px rgba(99,102,241,0.2);
             background: rgba(99,102,241,0.12);
             transform: translateY(-2px);
-        }
-        .ai-chip:hover::before {
-            left: 100%;
         }
         .pulse-dot {
             width: 10px;
@@ -297,23 +224,6 @@
             align-items: center;
             justify-content: center;
             box-shadow: 0 8px 24px rgba(99,102,241,0.4);
-            position: relative;
-            overflow: hidden;
-        }
-        .hero-avatar::after {
-            content: '';
-            position: absolute;
-            top: -50%;
-            left: -50%;
-            width: 200%;
-            height: 200%;
-            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
-            transform: rotate(45deg);
-            animation: shimmer 3s infinite;
-        }
-        @keyframes shimmer {
-            0% { transform: translateX(-100%) rotate(45deg); }
-            100% { transform: translateX(100%) rotate(45deg); }
         }
         .hero-badge {
             font-size: 10px;
@@ -363,27 +273,11 @@
             cursor: pointer;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             border: 1px solid #e8ecf1;
-            position: relative;
-            overflow: hidden;
-        }
-        .stat-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, transparent, rgba(99,102,241,0.3), transparent);
-            opacity: 0;
-            transition: opacity 0.3s ease;
         }
         .stat-card:hover {
             transform: translateY(-4px);
             box-shadow: 0 8px 25px rgba(0,0,0,0.1);
             border-color: #c7d2fe;
-        }
-        .stat-card:hover::before {
-            opacity: 1;
         }
         .stat-icon-box {
             width: 44px;
@@ -418,17 +312,6 @@
             flex-direction: column;
             border: 1px solid #e8ecf1;
             overflow: hidden;
-            position: relative;
-        }
-        .table-wrap::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 4px;
-            background: linear-gradient(90deg, #6366f1, #8b5cf6, #a78bfa);
-            border-radius: 16px 16px 0 0;
         }
 
         .mid-row {
@@ -467,17 +350,6 @@
             border: 1px solid #e8ecf1;
             padding: 24px 20px;
             gap: 12px;
-            position: relative;
-            overflow: hidden;
-        }
-        .clock-panel::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, #10b981, #34d399);
         }
         .clock-ring {
             position: relative;
@@ -558,7 +430,6 @@
         }
         .el-table .row-important {
             background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important;
-            border-left: 3px solid #ef4444;
         }
         .el-table .row-important:hover > td { background: #fee2e2 !important; }
 
@@ -747,17 +618,6 @@
             border: 1px solid #c7d2fe;
             box-shadow: 0 4px 16px rgba(99,102,241,0.2);
             animation: fadeInDown 0.3s ease;
-            position: relative;
-            overflow: hidden;
-        }
-        .batch-bar::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, #6366f1, #8b5cf6);
         }
         .batch-bar .batch-count {
             font-size: 13px;
@@ -912,41 +772,6 @@
         /* ====== 通知项增强 ====== */
         .notice-item {
             transition: all 0.2s ease;
-            position: relative;
-            overflow: hidden;
-        }
-        .notice-item::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            width: 3px;
-            background: linear-gradient(180deg, #6366f1, #8b5cf6);
-            border-radius: 0 3px 3px 0;
-            opacity: 0;
-            transition: opacity 0.2s ease;
-        }
-        .notice-item:hover::before {
-            opacity: 1;
-        }
-        .notice-item.notice-important::before {
-            background: linear-gradient(180deg, #ef4444, #f43f5e);
-            opacity: 1;
-        }
-        .notice-item::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(90deg, rgba(99,102,241,0.02), transparent);
-            opacity: 0;
-            transition: opacity 0.2s ease;
-        }
-        .notice-item:hover::after {
-            opacity: 1;
         }
 
         /* ====== 表格行过渡动画 ====== */
@@ -961,9 +786,6 @@
         }
         .stat-card:active {
             transform: scale(0.98);
-        }
-        .stat-card:active::before {
-            opacity: 0;
         }
 
         /* ====== 撰写按钮脉冲 ====== */
@@ -1134,7 +956,14 @@
                                 <el-checkbox :model-value="todo.done === 1" @change="(val) => toggleTodoStatus(todo, val)" size="large"></el-checkbox>
                                 <span v-if="editingTodoId !== todo.id" :class="{'todo-text-done': todo.done === 1}" style="flex: 1; font-size: 14px; cursor: pointer;" @dblclick="startEditTodo(todo)">{{ todo.text }}</span>
                                 <el-input v-else v-model="editTodoText" size="small" style="flex: 1;" @keyup.enter="saveEditTodo(todo)" @blur="saveEditTodo(todo)" />
-                                <el-button icon="close" link @click="deleteTodo(todo.id, index)"></el-button>
+                                <div style="display: flex; gap: 4px;">
+                                    <el-tooltip content="完成" placement="top">
+                                        <el-button :icon="todo.done === 1 ? 'check' : 'circle-check'" :type="todo.done === 1 ? 'success' : 'info'" link size="small" @click="toggleTodoStatus(todo, todo.done === 1 ? 0 : 1)"></el-button>
+                                    </el-tooltip>
+                                    <el-tooltip content="删除" placement="top">
+                                        <el-button icon="delete" type="danger" link size="small" @click="deleteTodo(todo.id, index)"></el-button>
+                                    </el-tooltip>
+                                </div>
                             </div>
                             <div v-if="todoList.length === 0" style="text-align:center; padding-top: 50px; color: #94a3b8;">
                                 <el-icon size="40"><document-checked /></el-icon><p>暂无待办事项</p>
@@ -1267,8 +1096,18 @@
                     <el-button class="btn-glow-success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
                     <el-button class="btn-glow-primary" icon="promotion" @click="groupSend" :disabled="checkedContactIds.size === 0">群发邮件 ({{checkedContactIds.size}})</el-button>
                 </div>
+                <!-- 通讯录批量操作栏 -->
+                <div class="batch-bar" v-if="checkedContactIds.size > 0">
+                    <el-checkbox :model-value="isAllContactSelected" @change="selectAllContacts" :indeterminate="isContactIndeterminate" />
+                    <span class="batch-count">已选 {{ checkedContactIds.size }} 人</span>
+                    <div style="flex: 1;"></div>
+                    <el-button type="info" plain size="small" @click="checkedContactIds.clear()">取消选择</el-button>
+                </div>
                 <el-table :data="contactList" table-layout="fixed">
                     <el-table-column label="选择" width="65" align="center">
+                        <template #header>
+                            <el-checkbox :model-value="isAllContactSelected" @change="selectAllContacts" :indeterminate="isContactIndeterminate" />
+                        </template>
                         <template #default="scope">
                             <el-checkbox :model-value="checkedContactIds.has(scope.row.id)" @change="(val) => toggleContactCheck(scope.row, val)" />
                         </template>
@@ -1551,6 +1390,12 @@
             const emailList = ref([]);
             const contactList = ref([]);
             const checkedContactIds = reactive(new Set());
+            const isAllContactSelected = computed(() => {
+                return contactList.value.length > 0 && checkedContactIds.size === contactList.value.length;
+            });
+            const isContactIndeterminate = computed(() => {
+                return checkedContactIds.size > 0 && checkedContactIds.size < contactList.value.length;
+            });
             const stats = ref({ unread: 0, stars: 0, sent: 0, total: 0 });
             const writeVisible = ref(false);
             const mailForm = ref({ recipient: '', subject: '', content: '' });
@@ -1854,6 +1699,14 @@
                 if (checked) checkedContactIds.add(row.id); else checkedContactIds.delete(row.id);
             };
 
+            const selectAllContacts = (checked) => {
+                if (checked) {
+                    contactList.value.forEach(c => checkedContactIds.add(c.id));
+                } else {
+                    checkedContactIds.clear();
+                }
+            };
+
             const groupSend = () => {
                 if (checkedContactIds.size === 0) { ElMessage.warning('请先勾选收件人'); return; }
                 const emails = contactList.value.filter(c => checkedContactIds.has(c.id)).map(c => c.email).join(',');
@@ -2148,7 +2001,7 @@
                 editingTodoId, editTodoText, startEditTodo, saveEditTodo,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
                 saveDraft, sendDraft, deleteDraft, editDraft,
-                checkedContactIds, toggleContactCheck, groupSend,
+                checkedContactIds, isAllContactSelected, isContactIndeterminate, toggleContactCheck, selectAllContacts, groupSend,
                 checkedEmailIds, isAllSelected, isIndeterminate, toggleEmailCheck, selectAllEmails,
                 handleSelectionChange, batchTrashMails, batchStarMails, batchHardDeleteMails
             };
