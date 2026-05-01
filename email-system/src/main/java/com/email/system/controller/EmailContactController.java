@@ -169,4 +169,39 @@ public class EmailContactController {
         }
         return res;
     }
+
+    /**
+     * 6. 切换联系人星标状态
+     */
+    @PostMapping("/star/{id}")
+    public Map<String, Object> toggleStar(@PathVariable Long id,
+                                          @RequestParam String currentUsername) {
+        Map<String, Object> res = new HashMap<>();
+        try {
+            SysUser user = sysUserService.getOne(
+                    new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, currentUsername));
+            if (user == null) {
+                res.put("code", 401);
+                res.put("msg", "识别用户失败");
+                return res;
+            }
+            LambdaQueryWrapper<EmailContact> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(EmailContact::getId, id)
+                    .eq(EmailContact::getUserId, user.getId());
+            EmailContact contact = contactService.getOne(wrapper);
+            if (contact == null) {
+                res.put("code", 404);
+                res.put("msg", "联系人不存在");
+                return res;
+            }
+            contact.setIsStar(contact.getIsStar() == null || contact.getIsStar() == 0 ? 1 : 0);
+            boolean success = contactService.updateById(contact);
+            res.put("code", success ? 200 : 500);
+            res.put("data", contact.getIsStar());
+        } catch (Exception e) {
+            res.put("code", 500);
+            res.put("msg", "操作失败：" + e.getMessage());
+        }
+        return res;
+    }
 }

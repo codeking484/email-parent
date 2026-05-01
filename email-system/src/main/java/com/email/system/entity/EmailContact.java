@@ -16,5 +16,6 @@ public class EmailContact {
     private String email;
     private String phone;
     private String remark;
+    private Integer isStar; // 0-未标星, 1-已标星
     private LocalDateTime createTime;
 }

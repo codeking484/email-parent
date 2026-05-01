@@ -951,8 +951,12 @@
                             待办任务备忘
                             <el-button type="primary" icon="plus" size="small" circle @click="addTodo"></el-button>
                         </h4>
+                        <!-- 搜索框 -->
+                        <div style="margin-bottom: 12px;">
+                            <el-input v-model="todoSearchKeyword" placeholder="搜索待办事项..." clearable size="small" prefix-icon="search" />
+                        </div>
                         <el-scrollbar style="flex: 1;">
-                            <div v-for="(todo, index) in todoList" :key="index" class="todo-item">
+                            <div v-for="(todo, index) in filteredTodoList" :key="index" class="todo-item">
                                 <el-checkbox :model-value="todo.done === 1" @change="(val) => toggleTodoStatus(todo, val)" size="large"></el-checkbox>
                                 <span v-if="editingTodoId !== todo.id" :class="{'todo-text-done': todo.done === 1}" style="flex: 1; font-size: 14px; cursor: pointer;" @dblclick="startEditTodo(todo)">{{ todo.text }}</span>
                                 <el-input v-else v-model="editTodoText" size="small" style="flex: 1;" @keyup.enter="saveEditTodo(todo)" @blur="saveEditTodo(todo)" />
@@ -985,6 +989,10 @@
             </div>
 
             <div v-if="viewMode === 'mail'" class="table-wrap">
+                <!-- 搜索框 -->
+                <div style="margin-bottom: 16px; display: flex; justify-content: center;">
+                    <el-input v-model="emailSearchKeyword" placeholder="搜索邮件主题、内容、发件人..." clearable style="width: 400px;" prefix-icon="search" size="default" />
+                </div>
                 <!-- 同步按钮区域（手动触发 + 状态展示） -->
                 <div class="sync-bar" v-if="activeMenu === 'inbox' || activeMenu === 'sent'">
                     <el-button class="btn-glow-success" icon="refresh" :loading="syncLoading" @click="manualSync">
@@ -1008,8 +1016,11 @@
                     <el-button type="info" plain size="small" @click="checkedEmailIds.clear()">取消选择</el-button>
                 </div>
                 <!-- ====== 邮件表格 ====== -->
-                <el-table :data="emailList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="tableRowClass" @selection-change="handleSelectionChange">
+                <el-table :data="filteredEmailList" stripe style="width: 100%" height="calc(100vh - 300px)" table-layout="fixed" :row-class-name="tableRowClass" @selection-change="handleSelectionChange">
                     <el-table-column width="50" align="center">
+                        <template #header>
+                            <el-checkbox :model-value="isAllSelected" @change="selectAllEmails" :indeterminate="isIndeterminate" />
+                        </template>
                         <template #default="scope">
                             <el-checkbox :model-value="checkedEmailIds.has(scope.row.id)" @change="(val) => toggleEmailCheck(scope.row, val)" />
                         </template>
@@ -1092,6 +1103,10 @@
             </div>
 
             <div v-if="viewMode === 'contact'" class="table-wrap">
+                <!-- 搜索框 -->
+                <div style="margin-bottom: 16px; display: flex; justify-content: center;">
+                    <el-input v-model="contactSearchKeyword" placeholder="搜索联系人姓名、邮箱、备注..." clearable style="width: 400px;" prefix-icon="search" size="default" />
+                </div>
                 <div style="margin-bottom: 20px; display:flex; gap:10px;">
                     <el-button class="btn-glow-success" icon="plus" @click="contactVisible = true">新增联系人</el-button>
                     <el-button class="btn-glow-primary" icon="promotion" @click="groupSend" :disabled="checkedContactIds.size === 0">群发邮件 ({{checkedContactIds.size}})</el-button>
@@ -1103,7 +1118,7 @@
                     <div style="flex: 1;"></div>
                     <el-button type="info" plain size="small" @click="checkedContactIds.clear()">取消选择</el-button>
                 </div>
-                <el-table :data="contactList" table-layout="fixed">
+                <el-table :data="filteredContactList" table-layout="fixed">
                     <el-table-column label="选择" width="65" align="center">
                         <template #header>
                             <el-checkbox :model-value="isAllContactSelected" @change="selectAllContacts" :indeterminate="isContactIndeterminate" />
@@ -1112,7 +1127,14 @@
                             <el-checkbox :model-value="checkedContactIds.has(scope.row.id)" @change="(val) => toggleContactCheck(scope.row, val)" />
                         </template>
                     </el-table-column>
-                    <el-table-column prop="name" label="姓名" width="200"></el-table-column>
+                    <el-table-column width="50" align="center">
+                        <template #default="scope">
+                            <el-icon :class="{'star-on': scope.row.isStar === 1}" style="cursor:pointer; font-size: 18px;" @click="toggleContactStar(scope.row)">
+                                <component :is="scope.row.isStar === 1 ? 'star-filled' : 'star'"></component>
+                            </el-icon>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="name" label="姓名" width="160"></el-table-column>
                     <el-table-column prop="email" label="邮箱地址"></el-table-column>
                     <el-table-column prop="remark" label="分类备注"></el-table-column>
                     <el-table-column label="管理" width="160" align="center">
@@ -1127,10 +1149,14 @@
             </div>
 
             <div v-if="viewMode === 'notice'" class="table-wrap">
+                <!-- 搜索框 -->
+                <div style="margin-bottom: 16px; display: flex; justify-content: center;">
+                    <el-input v-model="noticeSearchKeyword" placeholder="搜索通知标题、内容..." clearable style="width: 400px;" prefix-icon="search" size="default" />
+                </div>
                 <div style="margin-bottom: 20px;">
                     <el-button class="btn-glow-primary" icon="plus" @click="openNoticeEdit()" v-if="currentAdmin === 'admin'">发布新通知</el-button>
                 </div>
-                <el-table :data="noticeList" stripe style="width: 100%" height="calc(100vh - 250px)" table-layout="fixed" :row-class-name="noticeRowClass">
+                <el-table :data="filteredNoticeList" stripe style="width: 100%" height="calc(100vh - 300px)" table-layout="fixed" :row-class-name="noticeRowClass">
                     <el-table-column prop="title" label="通知标题" min-width="250">
                         <template #default="scope">
                             <span class="mail-subject" style="font-weight: 600;" @click="openNoticeDetail(scope.row)" :style="scope.row.importance === 1 ? 'color:#dc2626;' : ''">
@@ -1397,6 +1423,59 @@
                 return checkedContactIds.size > 0 && checkedContactIds.size < contactList.value.length;
             });
             const stats = ref({ unread: 0, stars: 0, sent: 0, total: 0 });
+
+            // 搜索关键字
+            const emailSearchKeyword = ref('');
+            const contactSearchKeyword = ref('');
+            const noticeSearchKeyword = ref('');
+            const todoSearchKeyword = ref('');
+
+            // 过滤后的列表
+            const filteredEmailList = computed(() => {
+                if (!emailSearchKeyword.value) return emailList.value;
+                const keyword = emailSearchKeyword.value.toLowerCase();
+                return emailList.value.filter(mail => {
+                    const subject = (mail.subject || '').toLowerCase();
+                    const content = (mail.content || '').toLowerCase();
+                    const sender = (mail.sender || '').toLowerCase();
+                    const recipient = (mail.recipient || '').toLowerCase();
+                    return subject.includes(keyword) || content.includes(keyword) || sender.includes(keyword) || recipient.includes(keyword);
+                });
+            });
+
+            const filteredContactList = computed(() => {
+                const keyword = contactSearchKeyword.value.toLowerCase();
+                let list = contactList.value;
+                if (keyword) {
+                    list = list.filter(c => {
+                        const name = (c.name || '').toLowerCase();
+                        const email = (c.email || '').toLowerCase();
+                        const remark = (c.remark || '').toLowerCase();
+                        return name.includes(keyword) || email.includes(keyword) || remark.includes(keyword);
+                    });
+                }
+                // 星标联系人排在最上方
+                return [...list].sort((a, b) => (b.isStar || 0) - (a.isStar || 0));
+            });
+
+            const filteredNoticeList = computed(() => {
+                if (!noticeSearchKeyword.value) return noticeList.value;
+                const keyword = noticeSearchKeyword.value.toLowerCase();
+                return noticeList.value.filter(notice => {
+                    const title = (notice.title || '').toLowerCase();
+                    const content = (notice.content || '').toLowerCase();
+                    return title.includes(keyword) || content.includes(keyword);
+                });
+            });
+
+            const filteredTodoList = computed(() => {
+                if (!todoSearchKeyword.value) return todoList.value;
+                const keyword = todoSearchKeyword.value.toLowerCase();
+                return todoList.value.filter(todo => {
+                    const text = (todo.text || '').toLowerCase();
+                    return text.includes(keyword);
+                });
+            });
             const writeVisible = ref(false);
             const mailForm = ref({ recipient: '', subject: '', content: '' });
             const pwdForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '' });
@@ -1721,10 +1800,12 @@
                 viewMode.value = 'mail'; activeMenu.value = folder;
                 syncResult.value = '';
                 checkedEmailIds.clear();
+                emailSearchKeyword.value = '';
                 const titles = { inbox: '收件箱', sent: '已发送', star: '星标邮件', trash: '回收站', draft: '草稿箱' };
                 currentPageTitle.value = titles[folder] || '邮件列表';
                 const res = await axios.get(`http://localhost:8081/api/email/info/list?folder=${folder}&currentUsername=${currentAdmin.value}`);
                 emailList.value = res.data.data;
+                if (folder === 'inbox') loadStats();
             };
 
             // 手动同步按钮：带loading状态，展示完整结果
@@ -1782,6 +1863,11 @@
             const restoreMail = async (id) => { await axios.post(`http://localhost:8081/api/email/info/trash/${id}?isDelete=0`); loadStats(); goMail('trash'); };
             const hardDeleteMail = async (id) => { await ElMessageBox.confirm('彻底删除？'); await axios.delete(`http://localhost:8081/api/email/info/delete/${id}`); goMail('trash'); };
             const toggleStar = async (row) => { await axios.post(`http://localhost:8081/api/email/info/star/${row.id}`); row.isStar = row.isStar === 1 ? 0 : 1; };
+
+            const toggleContactStar = async (row) => {
+                await axios.post(`http://localhost:8081/api/email/contact/star/${row.id}?currentUsername=${currentAdmin.value}`);
+                row.isStar = row.isStar === 1 ? 0 : 1;
+            };
 
             // ====== 批量操作方法 ======
             const toggleEmailCheck = (row, checked) => {
@@ -1993,10 +2079,14 @@
                 syncLoading, syncResult, manualSync,
                 contactEditVisible, contactEditForm, profileForm,
 
+                // 搜索和过滤
+                emailSearchKeyword, contactSearchKeyword, noticeSearchKeyword, todoSearchKeyword,
+                filteredEmailList, filteredContactList, filteredNoticeList, filteredTodoList,
+
                 goNotice, noticeRowClass, openNoticeDetail, openNoticeEdit, submitNotice, deleteNotice,
                 goProfile, handleLogout, goTodo,
                 goHome, goMail, goContact, handleAvatarCommand, submitUpdatePassword, trashMail, restoreMail, hardDeleteMail,
-                toggleStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, getContactNameForRow, cleanContent, tableRowClass,
+                toggleStar, toggleContactStar, fetchAiReply, openWrite, sendMail, formatTime, parseAddress, getContactNameForRow, cleanContent, tableRowClass,
                 manualReply, downloadAttachment, attachFiles, addTodo, deleteTodo, toggleTodoStatus,
                 editingTodoId, editTodoText, startEditTodo, saveEditTodo,
                 submitContact, delContact, openContactEdit, submitContactEdit, submitUpdateProfile,
