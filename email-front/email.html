@@ -431,7 +431,9 @@
         .el-table .row-important {
             background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important;
         }
+        .el-table .row-important > td { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important; }
         .el-table .row-important:hover > td { background: #fee2e2 !important; }
+        .el-table--striped .el-table__body tr.el-table__row--striped.row-important > td { background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%) !important; }
 
         .todo-item {
             display: flex;
@@ -903,12 +905,13 @@
 
                 <div class="mid-row">
                     <div class="table-wrap">
-                        <h4 style="margin: 0 0 15px 0; display: flex; justify-content: space-between; align-items: center;">
-                            企业通知中心
+                        <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                            <h4 style="margin: 0; white-space: nowrap;">企业通知中心</h4>
+                            <el-input v-model="noticeSearchKeyword" placeholder="搜索通知..." clearable size="small" prefix-icon="search" style="flex: 1;" />
                             <el-button type="primary" link size="small" @click="goNotice">更多 <el-icon><arrow-right /></el-icon></el-button>
-                        </h4>
+                        </div>
                         <el-scrollbar style="flex: 1;">
-                            <div v-for="notice in noticeList" :key="notice.id" class="notice-item" :class="{ 'notice-important': notice.importance === 1 }" @click="openNoticeDetail(notice)">
+                            <div v-for="notice in filteredNoticeList" :key="notice.id" class="notice-item" :class="{ 'notice-important': notice.importance === 1 }" @click="openNoticeDetail(notice)">
                                 <div class="notice-title" :class="{ 'important-title': notice.importance === 1 }">
                                     <span v-if="notice.isActive === 1" class="notice-tag" style="background:#dcfce7; color:#16a34a;">已发布</span>
                                     <span v-else class="notice-tag" style="background:#f1f5f9; color:#64748b;">草稿</span>
@@ -967,7 +970,10 @@
                     </div>
 
                     <div class="table-wrap">
-                        <h4 style="margin: 0 0 15px 0;">快速联系</h4>
+                        <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                            <h4 style="margin: 0; white-space: nowrap;">快速联系</h4>
+                            <el-input v-model="contactSearchKeyword" placeholder="搜索联系人..." clearable size="small" prefix-icon="search" style="flex: 1;" />
+                        </div>
                         <el-scrollbar style="flex: 1;">
                             <div v-for="c in filteredContactList" :key="c.id" style="display:flex; align-items:center; gap:15px; padding:10px 0; border-bottom:1px solid #f1f5f9">
                                 <el-avatar :size="30" style="background: #e2e8f0; color: #475569">{{c.name[0]}}</el-avatar>
@@ -987,11 +993,11 @@
                         <el-button type="primary" icon="search" @click="handleEmailSearch">搜索</el-button>
                     </div>
                     <div v-if="activeMenu === 'inbox' || activeMenu === 'sent'" class="sync-bar" style="margin-bottom: 0;">
+                        <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
+                        <div style="flex: 1;"></div>
                         <el-button class="btn-glow-success" icon="refresh" :loading="syncLoading" @click="manualSync">
                             {{ syncLoading ? '同步中...' : '同步邮件' }}
                         </el-button>
-                        <span style="font-size: 12px; color: #94a3b8;">拉取邮箱最新100封邮件（增量去重）</span>
-                        <span v-if="syncResult" style="font-size: 12px; color: #10b981; font-weight: 600;">{{ syncResult }}</span>
                     </div>
                 </div>
                 <!-- ====== 批量操作栏 ====== -->
@@ -1250,14 +1256,59 @@
             </div>
 
             <div v-if="viewMode === 'profile'" style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 25px;">
-                <div class="table-wrap" style="display: flex; align-items: center; gap: 25px; background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: white; padding: 40px; border-radius: 20px;">
-                    <el-avatar :size="85" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" style="border: 4px solid rgba(255,255,255,0.2);"></el-avatar>
-                    <div>
-                        <h2 style="margin: 0; font-size: 26px; font-weight: 800;">{{ currentAdmin }}</h2>
-                        <p style="margin: 8px 0 0 0; opacity: 0.85; font-size: 14px; letter-spacing: 1px;">超级管理员 / 系统核心节点权限</p>
+                <!-- 个人信息头部 -->
+                <div class="table-wrap" style="padding: 0; overflow: hidden;">
+                    <div style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 45px 40px 55px; position: relative;">
+                        <div style="display: flex; align-items: center; gap: 25px;">
+                            <div style="position: relative;">
+                                <el-avatar :size="90" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); border: 4px solid rgba(255,255,255,0.3); font-size: 36px; font-weight: 700; color: #fff;">{{ currentAdmin[0]?.toUpperCase() }}</el-avatar>
+                                <div style="position: absolute; bottom: 2px; right: 2px; width: 14px; height: 14px; background: #22c55e; border-radius: 50%; border: 2px solid #7c3aed;"></div>
+                            </div>
+                            <div style="color: #fff;">
+                                <h2 style="margin: 0; font-size: 26px; font-weight: 800;">{{ currentAdmin }}</h2>
+                                <p style="margin: 8px 0 0 0; opacity: 0.8; font-size: 13px;">{{ profileForm.signature || '这个人很懒，什么都没写~' }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0; padding: 0;">
+                        <div style="flex: 1; padding: 18px 20px; text-align: center; border-right: 1px solid #f1f5f9;">
+                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">手机号码</div>
+                            <div style="font-size: 14px; font-weight: 600; color: #334155;">{{ profileForm.phone || '未绑定' }}</div>
+                        </div>
+                        <div style="flex: 1; padding: 18px 20px; text-align: center; border-right: 1px solid #f1f5f9;">
+                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">绑定邮箱</div>
+                            <div style="font-size: 14px; font-weight: 600; color: #334155;">{{ profileForm.email || '未绑定' }}</div>
+                        </div>
+                        <div style="flex: 1; padding: 18px 20px; text-align: center;">
+                            <div style="font-size: 11px; color: #94a3b8; margin-bottom: 4px;">账号状态</div>
+                            <div style="font-size: 14px; font-weight: 600; color: #22c55e;">正常</div>
+                        </div>
                     </div>
                 </div>
 
+                <!-- 个人信息编辑 -->
+                <div class="table-wrap" style="padding: 35px 40px;">
+                    <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
+                        <el-icon color="#6366f1"><user /></el-icon> 个人信息
+                    </h3>
+                    <el-form label-position="top" style="margin-top: 25px;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                            <el-form-item label="绑定手机号">
+                                <el-input v-model="profileForm.phone" placeholder="请输入手机号码" size="large" />
+                            </el-form-item>
+                            <el-form-item label="个性签名">
+                                <el-input v-model="profileForm.signature" placeholder="写一句话介绍自己吧" size="large" />
+                            </el-form-item>
+                        </div>
+                        <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+                            <el-button class="btn-glow-primary" size="large" style="padding: 0 40px; border-radius: 8px; font-weight: bold;" @click="submitUpdateProfile">
+                                保存个人信息
+                            </el-button>
+                        </div>
+                    </el-form>
+                </div>
+
+                <!-- 安全设置 -->
                 <div class="table-wrap" style="padding: 35px 40px;">
                     <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
                         <el-icon color="#4f46e5"><Lock /></el-icon> 安全设置：修改账号密码
@@ -1282,6 +1333,7 @@
                     </el-form>
                 </div>
 
+                <!-- 邮件配置 -->
                 <div class="table-wrap" style="padding: 35px 40px;">
                     <h3 style="margin-top: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; color: #1e293b; font-size: 18px;">
                         <el-icon color="#10b981"><Message /></el-icon> 邮件配置：绑定邮箱与授权码
@@ -1527,7 +1579,7 @@
             const contactForm = ref({ name: '', email: '', remark: '' });
             const contactEditVisible = ref(false);
             const contactEditForm = ref({ id: null, name: '', email: '', phone: '', remark: '' });
-            const profileForm = ref({ email: '', emailAuthCode: '' });
+            const profileForm = ref({ email: '', emailAuthCode: '', phone: '', signature: '' });
             const todoList = ref([]);
 
             const noticeList = ref([]);
@@ -1843,7 +1895,9 @@
                     const res = await axios.post('http://localhost:8081/sys/user/updateProfile', {
                         username: currentAdmin.value,
                         email: profileForm.value.email,
-                        emailAuthCode: profileForm.value.emailAuthCode
+                        emailAuthCode: profileForm.value.emailAuthCode,
+                        phone: profileForm.value.phone,
+                        signature: profileForm.value.signature
                     });
                     if (res.data.code === 200) {
                         ElMessage.success('邮件配置更新成功');
@@ -1924,10 +1978,20 @@
                 }
             };
 
-            const goProfile = () => {
+            const goProfile = async () => {
                 viewMode.value = 'profile';
                 activeMenu.value = 'profile';
                 currentPageTitle.value = '账户中心';
+                try {
+                    const res = await axios.get(`http://localhost:8081/sys/user/getProfile?username=${currentAdmin.value}`);
+                    if (res.data.code === 200 && res.data.data) {
+                        const d = res.data.data;
+                        profileForm.value.email = d.email || '';
+                        profileForm.value.emailAuthCode = d.emailAuthCode || '';
+                        profileForm.value.phone = d.phone || '';
+                        profileForm.value.signature = d.signature || '';
+                    }
+                } catch(e) {}
             };
 
             const handleLogout = () => {

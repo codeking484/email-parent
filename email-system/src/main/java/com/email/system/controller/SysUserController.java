@@ -228,7 +228,32 @@ public class SysUserController {
     }
 
     /**
-     * 更新账户信息：绑定邮箱和SMTP授权码
+     * 获取账户信息
+     */
+    @GetMapping("/getProfile")
+    public Map<String, Object> getProfile(@RequestParam String username) {
+        Map<String, Object> result = new HashMap<>();
+        LambdaQueryWrapper<SysUser> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(SysUser::getUsername, username);
+        SysUser sysUser = sysUserService.getOne(queryWrapper);
+
+        if (sysUser == null) {
+            result.put("code", 404);
+            result.put("msg", "用户不存在");
+        } else {
+            result.put("code", 200);
+            Map<String, Object> data = new HashMap<>();
+            data.put("email", sysUser.getEmail());
+            data.put("emailAuthCode", sysUser.getEmailAuthCode());
+            data.put("phone", sysUser.getPhone());
+            data.put("signature", sysUser.getSignature());
+            result.put("data", data);
+        }
+        return result;
+    }
+
+    /**
+     * 更新账户信息：绑定邮箱和SMTP授权码、手机号、个性签名
      */
     @PostMapping("/updateProfile")
     public Map<String, Object> updateProfile(@RequestBody Map<String, String> params) {
@@ -253,6 +278,8 @@ public class SysUserController {
         } else {
             sysUser.setEmail(email);
             sysUser.setEmailAuthCode(emailAuthCode);
+            if (params.get("phone") != null) sysUser.setPhone(params.get("phone"));
+            if (params.get("signature") != null) sysUser.setSignature(params.get("signature"));
             sysUser.setUpdateTime(LocalDateTime.now());
             sysUserService.updateById(sysUser);
             result.put("code", 200);
